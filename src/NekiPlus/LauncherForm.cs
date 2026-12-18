@@ -11,6 +11,7 @@ public sealed class LauncherForm : Form
     private const string PreparingText = "preparing…";
 
     private static readonly Size WindowSize = new Size(410, 450);
+    private static readonly Rectangle UpdateFace = new Rectangle(16, 14, 176, 26);
     private static readonly Rectangle CloseFace = new Rectangle(368, 12, 30, 30);
     private static readonly Rectangle TitleArea = new Rectangle(0, 70, 410, 48);
     private static readonly Rectangle TaglineArea = new Rectangle(0, 120, 410, 22);
@@ -25,6 +26,8 @@ public sealed class LauncherForm : Form
     private readonly EditButton edit = new EditButton();
     private readonly TextLine hint = new TextLine(12f, Palette.Muted, slanted: false);
     private readonly LaunchButton launch = new LaunchButton();
+    private readonly UpdateChip updateChip = new UpdateChip();
+    private readonly UpdateFlow updates;
     private readonly Fade entrance = new Fade(Fade.EnterMs);
     private bool cornersRounded;
     private string? nekiExePath;
@@ -33,6 +36,7 @@ public sealed class LauncherForm : Form
     {
         this.launcherFolder = launcherFolder;
         game = new PatchedGame(Path.Combine(launcherFolder, "game"));
+        updates = new UpdateFlow(updateChip, Environment.ProcessPath!);
 
         Text = Title;
         Icon = LoadIcon();
@@ -66,6 +70,7 @@ public sealed class LauncherForm : Form
         base.OnShown(e);
         ActiveControl = launch;
         entrance.To(1f);
+        _ = updates.CheckAsync();
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -79,6 +84,7 @@ public sealed class LauncherForm : Form
         if (disposing)
         {
             entrance.Dispose();
+            updates.Dispose();
         }
         base.Dispose(disposing);
     }
@@ -99,7 +105,10 @@ public sealed class LauncherForm : Form
         title.MouseDown += DragWindow;
         tagline.MouseDown += DragWindow;
 
-        Controls.AddRange([close, title, tagline]);
+        updateChip.Bounds = PaintedButton.BoundsAround(UpdateFace);
+        updateChip.TabIndex = 2;
+
+        Controls.AddRange([updateChip, close, title, tagline]);
     }
 
     private void AddLocationRow()
