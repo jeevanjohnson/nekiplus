@@ -11,11 +11,8 @@ a launcher for the [neki client](https://nekigame.nekiak.com/) that includes fea
 - friend leaderboards with loading progress, plus yellow friend names on local and global boards
 - an in-game friends panel on your profile: add by osu! username, remove, clear, or copy friends to another profile
 - separate friend lists for each neki profile that follow profile manager renames, clones, merges, and deletions
-- a launcher switch to open the neki launcher or go straight to the game
-- automatic update checks with an update chip in the launcher
-- an in-game notice confirming nekiplus launched successfully
-
-friend lists are local to nekiplus and do not sync with osu! friends. global and friend boards use neki's osu! API setup in options. global pp boards sort the fetched top scores by pp; they are not a complete ranking of every pp score.
+- automatic update checks within the launcher, with a notice when a new version is available
+- in-game notice confirming nekiplus launched successfully
 
 ## warning!
 
