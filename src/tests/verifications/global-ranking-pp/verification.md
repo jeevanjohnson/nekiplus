@@ -15,7 +15,7 @@
   .NET Framework, and real neki score objects sort through the runtime.
 - **P5**: The launcher writes `NekiPlus.Runtime.dll` next to the patched exe and
   replaces a stale copy.
-- **P7**: With "Show score on pp leaderboards" off, a row that has pp reads
+- **P7**: With "Show score on pp leaderboards and in-game" off, a row that has pp reads
   "pp: <pp> (<combo>x)" and its side text drops the pp line; rows without pp and
   the option on keep neki's text. The Maintenance tab gets a "nekiplus settings"
   section with that checkbox, on by default.

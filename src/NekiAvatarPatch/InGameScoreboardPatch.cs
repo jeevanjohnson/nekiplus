@@ -3,7 +3,7 @@ using dnlib.DotNet.Emit;
 
 namespace NekiAvatarPatch;
 
-// The scoreboard beside gameplay follows "show score on pp leaderboards":
+// The scoreboard beside gameplay follows "show score on pp leaderboards and in-game":
 // off, pp boards rank it by pp the way Local Ranking (pp) does; on, every board ranks it by score.
 public static class InGameScoreboardPatch
 {

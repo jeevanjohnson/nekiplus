@@ -7,8 +7,9 @@ namespace NekiAvatarPatch;
 public static class OptionsPatch
 {
     public const string SectionTitle = "nekiplus settings";
-    public const string ShowScoreLabel = "Show score on pp leaderboards";
-    public const string ShowScoreHint = "Off: pp leaderboards show the pp where the score would be.";
+    public const string ShowScoreLabel = "Show score on pp leaderboards and in-game";
+    public const string ShowScoreHint =
+        "Off: pp leaderboards show the pp where the score would be, and the in-game leaderboard ranks by live pp.";
     public const string SectionMethodName = "NekiPlusAddSettingsSection";
 
     private const string LastMaintenanceButton = "Migrate collections to stable";

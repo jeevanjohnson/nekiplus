@@ -5,7 +5,7 @@
   a real `neki.exe` (`ORIGINAL_EXE`) and its osu! folder (`OSU_FOLDER`).
 
 ## Claims
-- **S1**: With "show score on pp leaderboards" off, a pp board on a map that
+- **S1**: With "show score on pp leaderboards and in-game" off, a pp board on a map that
   gives pp puts every scoreboard row in pp mode: other rows show online pp,
   else local pp, else none, and the player's live row starts at 0.
 - **S2**: With the setting on, or on a score board, a map without pp, or a map
