@@ -35,6 +35,7 @@ public sealed class LauncherForm : Form
         game = new PatchedGame(Path.Combine(launcherFolder, "game"));
 
         Text = Title;
+        Icon = LoadIcon();
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleDimensions = new SizeF(96f, 96f);
@@ -80,6 +81,12 @@ public sealed class LauncherForm : Form
             entrance.Dispose();
         }
         base.Dispose(disposing);
+    }
+
+    private static Icon LoadIcon()
+    {
+        using Stream stream = typeof(LauncherForm).Assembly.GetManifestResourceStream("nekiplus.ico")!;
+        return new Icon(stream);
     }
 
     private void AddHeader()

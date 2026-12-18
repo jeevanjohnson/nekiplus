@@ -8,10 +8,12 @@
     <Nullable>enable</Nullable>
     <AssemblyName>nekiplus</AssemblyName>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>nekiplus.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <EmbeddedResource Include="Fonts\Quicksand.ttf" LogicalName="Quicksand.ttf" />
+    <EmbeddedResource Include="nekiplus.ico" LogicalName="nekiplus.ico" />
     <None Include="Fonts\OFL.txt" />
   </ItemGroup>
 
