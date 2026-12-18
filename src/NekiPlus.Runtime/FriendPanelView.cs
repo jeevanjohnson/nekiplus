@@ -43,7 +43,7 @@ namespace NekiPlus.Runtime
             View view = new View(screen, store, profile, calls, names,
                 lookup, profiles);
             Views.Add(screen, view);
-            view.Link("friends", 500f, 57f, () => Open(screen), false);
+            view.HeaderLink("friends", 500f, 57f, () => Open(screen));
             view.MoveBin();
         }
 
@@ -117,6 +117,14 @@ namespace NekiPlus.Runtime
             private readonly Func<string, string> lookup;
             private readonly Func<List<string>> profiles;
             private readonly FriendBook book;
+            private const float RowLeft = 70f;
+            private const float RightEdge = 472f;
+            private const float AvatarDrawSize = 64f;
+            private const float AvatarShownSize = 42f;
+            private const float RowHeight = 46f;
+            private const float ListTop = 72f;
+            private const string Notice = "each friend adds ~1s the first"
+                + " time a map's friend ranking loads";
             private bool adding;
             private Action? confirm;
             private bool choosing;
@@ -190,88 +198,119 @@ namespace NekiPlus.Runtime
             public void Draw()
             {
                 List<Friend> friends = book.Of(profile);
+                ShowHeader(friends.Count);
+                Write("← top plays", 0f, 0f, TextStyle.Link, Back);
+                Write(Notice, 0f, 24f, TextStyle.Quiet);
+                Write(Message, 0f, 42f, TextStyle.Note);
+                float bottom = confirm != null ? DrawConfirm()
+                    : choosing ? DrawChoices()
+                    : DrawFriends(friends);
+                Resize(bottom + 20f);
+            }
+
+            private void ShowHeader(int count)
+            {
                 object? header = Field(names.Header);
                 if (header != null)
-                    Invoke(header, "SetText", "friends · " + friends.Count);
+                    Invoke(header, "SetText", "friends · " + count);
                 foreach (string name in names.HiddenLinks)
                 {
                     object? link = Field(name);
                     if (link != null) Invoke(link, "SetText", "");
                 }
-                Link("← back", 0f, 0f, () =>
+            }
+
+            private void Back()
+            {
+                Active = false;
+                SetTitle(profileTitle: false);
+                SetInput("");
+                Redraw();
+            }
+
+            private float DrawConfirm()
+            {
+                Write("confirm", 0f, ListTop - 8f, TextStyle.Link, () =>
                 {
-                    Active = false;
-                    SetTitle(profileTitle: false);
-                    SetInput("");
+                    Action action = confirm!;
+                    confirm = null;
+                    action();
+                    Changed();
+                });
+                Write("cancel", 80f, ListTop - 8f, TextStyle.Link, () =>
+                {
+                    confirm = null;
+                    Message = "";
                     Redraw();
                 });
-                Text("each friend adds about a second the first time "
-                    + "a map's friend ranking loads.", 0f, 22f, true);
-                Text(Message, 0f, 40f, true);
-                if (confirm != null)
+                return ListTop + 16f;
+            }
+
+            private float DrawChoices()
+            {
+                float top = ListTop - 8f;
+                Write("cancel", 0f, top, TextStyle.Link, () =>
                 {
-                    Link("confirm", 0f, 62f, () =>
-                    {
-                        Action action = confirm;
-                        confirm = null;
-                        action();
-                        Changed();
-                    });
-                    Link("cancel", 80f, 62f, () =>
-                    {
-                        confirm = null;
-                        Message = "";
-                        Redraw();
-                    });
-                    Resize(100f);
-                    return;
+                    choosing = false;
+                    Redraw();
+                });
+                foreach (string target in OtherProfiles())
+                {
+                    top += 24f;
+                    string selected = target;
+                    Write(target, 0f, top, TextStyle.Link,
+                        () => Clone(selected));
                 }
-                if (choosing)
-                {
-                    float top = 62f;
-                    foreach (string target in profiles().Where(name =>
-                        !string.Equals(name, profile,
-                            StringComparison.OrdinalIgnoreCase)))
-                    {
-                        string selected = target;
-                        Link(target, 0f, top, () => Clone(selected));
-                        top += 24f;
-                    }
-                    Link("cancel", 200f, 62f, () =>
-                    {
-                        choosing = false;
-                        Redraw();
-                    });
-                    Resize(top + 20f);
-                    return;
-                }
-                Link("remove all", 0f, 62f, () =>
-                {
-                    if (adding) return;
-                    Message = "remove all " + friends.Count + " friends?";
-                    confirm = () => FriendPanel.Clear(book, profile);
-                    Redraw();
-                });
-                Link("clone to profile…", 100f, 62f, () =>
-                {
-                    if (adding) return;
-                    choosing = true;
-                    Redraw();
-                });
-                float row = 90f;
+                return top + 24f;
+            }
+
+            private IEnumerable<string> OtherProfiles()
+            {
+                return profiles().Where(name => !string.Equals(
+                    name, profile, StringComparison.OrdinalIgnoreCase));
+            }
+
+            private float DrawFriends(List<Friend> friends)
+            {
+                Write("clear all", RightEdge, 2f, TextStyle.SmallLink,
+                    () => AskClear(friends.Count), Placement.RowRight);
+                Write("clone to…", RightEdge - 76f, 2f, TextStyle.SmallLink,
+                    StartChoosing, Placement.RowRight);
+                float top = ListTop;
                 foreach (Friend friend in friends)
                 {
-                    Friend selected = friend;
-                    Avatar(friend, row + 32f);
-                    Text(friend.Name, 80f, row + 24f);
-                    Link("✕", 460f, row + 24f, () =>
-                    {
-                        FriendPanel.Remove(book, profile, selected.Id);
-                        Changed();
-                    });
-                    row += 68f;
+                    DrawFriend(friend, top);
+                    top += RowHeight;
                 }
-                Resize(row + 20f);
+                return top;
+            }
+
+            private void DrawFriend(Friend friend, float top)
+            {
+                float middle = top + RowHeight / 2f;
+                Avatar(friend, middle);
+                Write(friend.Name, AvatarShownSize + 12f, middle - 10f,
+                    TextStyle.Plain);
+                Write("remove", RightEdge, middle - 8f, TextStyle.Faint, () =>
+                {
+                    FriendPanel.Remove(book, profile, friend.Id);
+                    Changed();
+                }, Placement.RowRight);
+            }
+
+            private void AskClear(int count)
+            {
+                if (adding) return;
+                Message = "remove all " + count + " friends?";
+                confirm = () => FriendPanel.Clear(book, profile);
+                Redraw();
+            }
+
+            private void StartChoosing()
+            {
+                if (adding) return;
+                choosing = true;
+                Redraw();
             }
 
             public void ClearHint()
@@ -308,7 +347,7 @@ namespace NekiPlus.Runtime
                     new object[] { 500f, height })!;
                 Invoke(list, names.Resize, size);
             }
-            private void Avatar(Friend friend, float top)
+            private void Avatar(Friend friend, float middle)
             {
                 Assembly assembly = screen.GetType().Assembly;
                 Type userType = assembly.GetType(names.UserType, true)!;
@@ -319,15 +358,16 @@ namespace NekiPlus.Runtime
                 object user = userConstructor.Invoke(new object[]
                     { checked((int)friend.Id), friend.Name });
                 Type vectorType = assembly.GetType(names.VectorType, true)!;
+                float half = AvatarShownSize / 2f;
                 object position = Activator.CreateInstance(vectorType,
-                    new object[] { 102f, top })!;
+                    new object[] { RowLeft + half, middle })!;
                 Type spriteType = assembly.GetType(names.SpriteType, true)!;
                 ConstructorInfo spriteConstructor = spriteType
                     .GetConstructors(Flags).Single(value =>
                         value.GetParameters().Length == 5);
                 object sprite = spriteConstructor.Invoke(new object?[]
                     { null, null, 0, position, 0.94f });
-                Invoke(user, names.DrawAvatar, sprite, 64f);
+                Invoke(user, names.DrawAvatar, sprite, AvatarDrawSize);
                 Invoke(screen, names.AddRow, sprite);
             }
 
@@ -394,59 +434,60 @@ namespace NekiPlus.Runtime
                 });
             }
 
-            public void Text(
-                string text, float left, float top, bool quiet = false)
+            public void HeaderLink(
+                string text, float left, float top, Action action)
             {
-                Make(text, left, top, null, true, quiet);
+                Write(text, left, top, TextStyle.Link, action,
+                    Placement.Header);
             }
 
-            public void Link(string text, float left, float top,
-                Action action, bool row = true)
-            {
-                Make(text, left, top, action, row);
-            }
-
-            private void Make(string text, float left, float top,
-                Action? action, bool row, bool quiet = false)
+            private void Write(string text, float left, float top,
+                TextStyle style, Action? action = null,
+                Placement placement = Placement.Row)
             {
                 Assembly assembly = screen.GetType().Assembly;
                 Type textType = assembly.GetType(names.TextType, true)!;
                 Type vectorType = assembly.GetType(names.VectorType, true)!;
                 Type colorType = assembly.GetType(names.ColorType, true)!;
-                float start = row ? 70f : HeaderLeft();
+                float start = placement == Placement.Header
+                    ? HeaderLeft() : RowLeft;
                 object vector = Activator.CreateInstance(vectorType,
                     new object[] { start + left, top })!;
-                byte red = action != null ? (byte)79 : quiet ? (byte)170 : (byte)255;
-                byte green = action != null ? (byte)179 : quiet ? (byte)170 : (byte)255;
-                byte blue = action != null ? (byte)246 : quiet ? (byte)170 : (byte)255;
                 object color = Activator.CreateInstance(colorType,
-                    new object[] { red, green, blue })!;
+                    new object[] { style.Red, style.Green, style.Blue })!;
                 ConstructorInfo constructor = textType.GetConstructors(Flags)
                     .First(value => value.GetParameters().Length == 6);
                 object sprite = constructor.Invoke(new object[]
-                    { text, quiet ? 13f : 16f, vector, 0.95f, true, color });
-                if (action != null)
-                {
-                    FieldInfo? clickable = sprite.GetType()
-                        .GetField(names.Clickable, Flags);
-                    clickable?.SetValue(sprite, true);
-                    MethodInfo register = sprite.GetType().GetMethods(Flags)
-                        .First(method => method.Name == names.RegisterClick
-                            && method.GetParameters().Length == 1
-                            && typeof(Delegate).IsAssignableFrom(
-                                method.GetParameters()[0].ParameterType));
-                    Type callback = register.GetParameters()[0].ParameterType;
-                    Delegate handler = callback == typeof(Action) ? action
-                        : new EventHandler((sender, args) => action());
-                    register.Invoke(sprite, new object[] { handler });
-                }
-                if (!row)
-                {
-                    FieldInfo? origin = sprite.GetType().GetField(names.Origin, Flags);
-                    if (origin != null) origin.SetValue(sprite,
-                        Enum.ToObject(origin.FieldType, int.Parse(names.TopRight)));
-                }
-                Invoke(screen, row ? names.AddRow : names.AddSprite, sprite);
+                    { text, style.Size, vector, 0.95f, true, color });
+                if (action != null) MakeClickable(sprite, action);
+                if (placement != Placement.Row) AlignRight(sprite);
+                Invoke(screen, placement == Placement.Header
+                    ? names.AddSprite : names.AddRow, sprite);
+            }
+
+            private void MakeClickable(object sprite, Action action)
+            {
+                FieldInfo? clickable = sprite.GetType()
+                    .GetField(names.Clickable, Flags);
+                clickable?.SetValue(sprite, true);
+                MethodInfo register = sprite.GetType().GetMethods(Flags)
+                    .First(method => method.Name == names.RegisterClick
+                        && method.GetParameters().Length == 1
+                        && typeof(Delegate).IsAssignableFrom(
+                            method.GetParameters()[0].ParameterType));
+                Type callback = register.GetParameters()[0].ParameterType;
+                Delegate handler = callback == typeof(Action) ? action
+                    : new EventHandler((sender, args) => action());
+                register.Invoke(sprite, new object[] { handler });
+            }
+
+            private void AlignRight(object sprite)
+            {
+                FieldInfo? origin = sprite.GetType()
+                    .GetField(names.Origin, Flags);
+                if (origin == null) return;
+                origin.SetValue(sprite, Enum.ToObject(
+                    origin.FieldType, int.Parse(names.TopRight)));
             }
 
             private float HeaderLeft()
@@ -457,6 +498,39 @@ namespace NekiPlus.Runtime
                 return Convert.ToSingle(position.GetType()
                     .GetField("X")!.GetValue(position));
             }
+        }
+
+        private enum Placement
+        {
+            Row,
+            RowRight,
+            Header,
+        }
+
+        private sealed class TextStyle
+        {
+            public static readonly TextStyle Plain = new TextStyle(16f, 255, 255, 255);
+            public static readonly TextStyle Note = new TextStyle(13f, 255, 255, 255);
+            public static readonly TextStyle Quiet = new TextStyle(13f, 170, 170, 170);
+            public static readonly TextStyle Faint = new TextStyle(13f, 125, 130, 140);
+            public static readonly TextStyle Link = new TextStyle(16f, 79, 179, 246);
+            public static readonly TextStyle SmallLink = new TextStyle(13f, 79, 179, 246);
+
+            private TextStyle(float size, byte red, byte green, byte blue)
+            {
+                Size = size;
+                Red = red;
+                Green = green;
+                Blue = blue;
+            }
+
+            public float Size { get; }
+
+            public byte Red { get; }
+
+            public byte Green { get; }
+
+            public byte Blue { get; }
         }
 
         private sealed class PanelNames
