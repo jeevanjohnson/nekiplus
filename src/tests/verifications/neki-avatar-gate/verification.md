@@ -19,8 +19,9 @@ The patched clone at `game\neki.exe` next to `nekiplus.exe` (made by the launche
   string, the one added gate check, the Personal Best avatar change (C5), and the
   launch notice (see `launch-notice/verification.md`).
 - **C5**: The leaderboard row's avatar owner (`NekiAvatarOwner`) returns the row's user when
-  its osu! id is above 0; otherwise the local profile for the Personal Best row and for any row
-  whose player name equals the profile name (ignoring case); otherwise nothing.
+  its osu! id is above 0; otherwise, only in an online ranking (not Local or Local Performance),
+  the local profile for the Personal Best row and for any row whose player name equals the
+  profile name (ignoring case); otherwise nothing.
 
 ## Checks
 ### C1, C2, C3
@@ -44,16 +45,18 @@ The patched clone at `game\neki.exe` next to `nekiplus.exe` (made by the launche
 
 ### C5
 - Run: same `run.sh`; it calls `checks/owner-check.ps1` on the patched exe.
-- Expect: `patched-owner.txt` has 12 `PASS` lines, `failures=0`, `exit=0`.
+- Expect: `patched-owner.txt` has 16 `PASS` lines, `failures=0`, `exit=0`.
 - Evidence: `patched-owner.txt`.
 - Control: a build without the PB patch has no `NekiAvatarOwner`; `locate` prints
   `owner=0x00000000` and the check exits non-zero.
 - Break attempts: no score, online id in the PB slot, id -1 rows in and out of the PB slot,
-  other players' names, other letter case, empty score name, empty profile name, no profile.
+  other players' names, other letter case, empty score name, empty profile name, no profile,
+  own rows and the PB slot in Local Ranking.
   The check runs the real method, so a field it cannot access fails with FieldAccessException.
 - In game: the Personal Best row and your own rows in Global Ranking show the profile
   picture saved for the current profile
   (`data/profiles/profile_<md5 of name>.jpg`). No network request is made for it.
+  Your own rows in Local Ranking show no picture.
 
 ## Teardown
 Nothing to stop. Each request in C3 is a single GET.

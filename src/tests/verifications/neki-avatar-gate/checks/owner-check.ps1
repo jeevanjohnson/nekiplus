@@ -38,12 +38,14 @@ function New-Score($user, [string] $playerName) {
     return $score
 }
 
-function Get-Owner($score, [bool] $isPersonalBest) {
-    return $owner.Invoke($null, @($score, $isPersonalBest))
+function Get-Owner($score, [bool] $isPersonalBest, [bool] $isOnlineRanking) {
+    return $owner.Invoke($null, @($score, $isPersonalBest, $isOnlineRanking))
 }
 
-function Test-Owner([string] $name, $score, [bool] $isPersonalBest, $expected) {
-    $actual = Get-Owner $score $isPersonalBest
+function Test-Owner(
+    [string] $name, $score, [bool] $isPersonalBest, $expected, [bool] $isOnlineRanking = $true
+) {
+    $actual = Get-Owner $score $isPersonalBest $isOnlineRanking
     Write-Result $name ([object]::ReferenceEquals($actual, $expected))
 }
 
@@ -68,6 +70,10 @@ Test-Owner 'PB row with id -1 -> local profile' (New-Score $guestUser 'jay') $tr
 Test-Owner 'own ranking row without user -> local profile' (New-Score $null 'jay') $false $localUser
 Test-Owner 'own ranking row, other case -> local profile' (New-Score $guestUser 'JAY') $false $localUser
 Test-Owner 'row with no player name -> no avatar' (New-Score $null $null) $false $null
+Test-Owner 'own local ranking row -> no avatar' (New-Score $null 'jay') $false $null $false
+Test-Owner 'own local ranking row, id -1 -> no avatar' (New-Score $guestUser 'jay') $false $null $false
+Test-Owner 'PB slot in local ranking -> no avatar' (New-Score $null 'jay') $true $null $false
+Test-Owner 'local ranking row with id -> that user' (New-Score $onlineUser 'EzChock') $false $onlineUser $false
 
 $userNameField.SetValue($localUser, '')
 Test-Owner 'empty profile name -> no avatar' (New-Score $null '') $false $null

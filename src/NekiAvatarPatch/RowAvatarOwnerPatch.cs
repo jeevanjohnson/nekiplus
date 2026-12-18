@@ -12,8 +12,9 @@ public static class RowAvatarOwnerPatch
     {
         RowAvatarSite site = FindRowAvatarSite(module);
         PlayerNameFields names = PlayerNameFields.Find(module, site.UserField);
+        MethodDef isOnlineRanking = OnlineRankingCheck.Find(site.Method.DeclaringType);
         MethodDef ownerMethod = AddOwnerMethod(module, site, names);
-        RewriteRowAvatarSite(site, ownerMethod);
+        RewriteRowAvatarSite(site, ownerMethod, isOnlineRanking);
     }
 
     private static RowAvatarSite FindRowAvatarSite(ModuleDefMD module)
@@ -127,7 +128,8 @@ public static class RowAvatarOwnerPatch
     {
         TypeSig userType = site.UserField.FieldType;
         TypeSig scoreType = site.UserField.DeclaringType.ToTypeSig();
-        MethodSig signature = MethodSig.CreateStatic(userType, scoreType, module.CorLibTypes.Boolean);
+        TypeSig flag = module.CorLibTypes.Boolean;
+        MethodSig signature = MethodSig.CreateStatic(userType, scoreType, flag, flag);
         MethodAttributes attributes = MethodAttributes.Private | MethodAttributes.Static
             | MethodAttributes.HideBySig;
 
@@ -136,6 +138,8 @@ public static class RowAvatarOwnerPatch
         owner.Parameters[0].ParamDef!.Name = "score";
         owner.Parameters[1].CreateParamDef();
         owner.Parameters[1].ParamDef!.Name = "isPersonalBest";
+        owner.Parameters[2].CreateParamDef();
+        owner.Parameters[2].ParamDef!.Name = "isOnlineRanking";
         owner.Body = BuildOwnerBody(module, site, names);
 
         site.Method.DeclaringType.Methods.Add(owner);
@@ -151,7 +155,7 @@ public static class RowAvatarOwnerPatch
 
         Instruction returnNull = Instruction.Create(OpCodes.Ldnull);
         Instruction returnLocalUser = Instruction.Create(OpCodes.Ldloc, localUser);
-        Instruction tryLocalUser = Instruction.Create(OpCodes.Ldsfld, site.LocalUserField);
+        Instruction tryLocalUser = Instruction.Create(OpCodes.Ldarg_2);
         IList<Instruction> code = body.Instructions;
 
         code.Add(Instruction.Create(OpCodes.Ldarg_0));
@@ -170,6 +174,8 @@ public static class RowAvatarOwnerPatch
         code.Add(Instruction.Create(OpCodes.Ret));
 
         code.Add(tryLocalUser);
+        code.Add(Instruction.Create(OpCodes.Brfalse, returnNull));
+        code.Add(Instruction.Create(OpCodes.Ldsfld, site.LocalUserField));
         code.Add(Instruction.Create(OpCodes.Stloc, localUser));
         code.Add(Instruction.Create(OpCodes.Ldloc, localUser));
         code.Add(Instruction.Create(OpCodes.Brfalse, returnNull));
@@ -215,7 +221,8 @@ public static class RowAvatarOwnerPatch
         return new MemberRefUser(module, "Equals", signature, text.TypeDefOrRef);
     }
 
-    private static void RewriteRowAvatarSite(RowAvatarSite site, MethodDef ownerMethod)
+    private static void RewriteRowAvatarSite(
+        RowAvatarSite site, MethodDef ownerMethod, MethodDef isOnlineRanking)
     {
         CilBody body = site.Method.Body;
         IList<Instruction> code = body.Instructions;
@@ -226,7 +233,8 @@ public static class RowAvatarOwnerPatch
         Instruction oldStart = code[site.StartIndex];
 
         ReplaceUserLoads(site, code, owner);
-        List<Instruction> ownerCheck = BuildOwnerCheck(site, ownerMethod, owner, skipTarget);
+        List<Instruction> ownerCheck =
+            BuildOwnerCheck(site, ownerMethod, isOnlineRanking, owner, skipTarget);
         RemoveIdCheck(body, site.StartIndex, oldStart, ownerCheck[0]);
         for (int offset = 0; offset < ownerCheck.Count; offset++)
         {
@@ -237,7 +245,11 @@ public static class RowAvatarOwnerPatch
     }
 
     private static List<Instruction> BuildOwnerCheck(
-        RowAvatarSite site, MethodDef ownerMethod, Local owner, Instruction skipTarget)
+        RowAvatarSite site,
+        MethodDef ownerMethod,
+        MethodDef isOnlineRanking,
+        Local owner,
+        Instruction skipTarget)
     {
         return new List<Instruction>
         {
@@ -245,6 +257,8 @@ public static class RowAvatarOwnerPatch
             Instruction.Create(OpCodes.Ldarg, site.PersonalBestList),
             Instruction.Create(OpCodes.Ldnull),
             Instruction.Create(OpCodes.Cgt_Un),
+            Instruction.Create(OpCodes.Ldarg_0),
+            Instruction.Create(OpCodes.Call, isOnlineRanking),
             Instruction.Create(OpCodes.Call, ownerMethod),
             Instruction.Create(OpCodes.Stloc, owner),
             Instruction.Create(OpCodes.Ldloc, owner),
