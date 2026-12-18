@@ -1,4 +1,4 @@
-<img src="assets/nekiplus.png" alt="nekiplus logo" width="128" />
+<img src="assets/nekiplus-logo.png" alt="nekiplus logo" width="128" />
 
 # nekiplus
 
