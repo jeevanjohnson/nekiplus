@@ -33,10 +33,6 @@ namespace NekiPlus.Runtime
             PpBoard<TScore> board = new PpBoard<TScore>(rows, shownPp, ppByScoreId, localPp);
             TScore? playerRow = rows.Find(row => row.Player == localScores[0].Player);
             TScore best = Pick(board, playerRow, localScores);
-            if (best == playerRow)
-            {
-                return best;
-            }
             return Place(board, playerRow, best);
         }
 
@@ -58,6 +54,7 @@ namespace NekiPlus.Runtime
             return best;
         }
 
+        // The player's row is placed again too: its pp may come from the local calculation, which the pp order did not know.
         private static TScore Place<TScore>(PpBoard<TScore> board, TScore? playerRow, TScore best)
             where TScore : class, INekiScore
         {

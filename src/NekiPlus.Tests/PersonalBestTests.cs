@@ -112,8 +112,10 @@ public sealed class PersonalBestTests
 
         FakeScore shown = board.Show(null, new() { weaker });
 
+        Assert.Equal(new[] { "a", Me, "c" }, board.Rows.Select(row => row.Player));
         Assert.Same(board.Rows[1], shown);
         Assert.Equal(2, shown.Rank);
+        Assert.Equal(250, board.Shown[shown]);
     }
 
     [Fact]
@@ -131,6 +133,27 @@ public sealed class PersonalBestTests
         Assert.Equal(500, shown.Points);
         Assert.Equal(320, board.Shown[shown]);
         Assert.Equal(3, board.Shown.Count);
+    }
+
+    [Fact]
+    public void A_player_row_without_online_pp_is_placed_by_its_local_pp()
+    {
+        Board board = new();
+        board.Online("a", id: 1, points: 900, pp: 300);
+        board.Online("c", id: 3, points: 700, pp: 200);
+        board.Rows.Add(new FakeScore(Me, 0, 800, rank: 2));
+        board.Arrange();
+        FakeScore playerRow = board.Rows[2];
+        board.LocalPp[playerRow] = 250;
+        FakeScore sameLocalScore = new(Me, 0, 800);
+        board.LocalPp[sameLocalScore] = 250;
+
+        FakeScore shown = board.Show(null, new() { sameLocalScore });
+
+        Assert.Equal(new[] { "a", Me, "c" }, board.Rows.Select(row => row.Player));
+        Assert.Same(board.Rows[1], shown);
+        Assert.Equal(2, shown.Rank);
+        Assert.Equal(250, board.Shown[shown]);
     }
 
     [Fact]
