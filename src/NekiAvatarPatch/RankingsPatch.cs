@@ -33,6 +33,7 @@ public static class RankingsPatch
             module, runtime, helpers, row);
         TypeDef profiles = FriendProfilePatch.Apply(module, runtime, helpers);
         OptionsPatch.Apply(module, calls, showScore);
+        InGameScoreboardPatch.Apply(module, runtime, songSelect, leaderboard, rankingByPp, showScore, ppByScoreId);
 
         FixBranchSizes(songSelect.SongSelect);
         FixBranchSizes(best.PickBest.DeclaringType);
@@ -47,7 +48,7 @@ public static class RankingsPatch
     }
 
     // Inserted code can push a short branch out of its range, so every touched body is re-sized.
-    private static void FixBranchSizes(TypeDef type)
+    public static void FixBranchSizes(TypeDef type)
     {
         foreach (MethodDef method in type.Methods.Where(method => method.HasBody))
         {

@@ -10,6 +10,7 @@ a launcher for the [neki client](https://nekigame.nekiak.com/) that includes fea
 - separate ranking menus for local, global, and friends boards, with score, pp, and selected-mod views where supported
 - global pp leaderboards, including your best-pp personal best and its place in the list
 - a setting under options > maintenance > nekiplus settings to show or hide score on pp leaderboards
+- with score hidden, pp leaderboards rank the in-game scoreboard by live pp too
 - friend leaderboards with loading progress, plus yellow friend names on local and global boards
 - an in-game friends panel on your profile: add by osu! username, remove, clear, or copy friends to another profile
 - separate friend lists for each neki profile that follow profile manager renames, clones, merges, and deletions

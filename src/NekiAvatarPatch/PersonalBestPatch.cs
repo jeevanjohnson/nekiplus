@@ -125,7 +125,7 @@ public static class PersonalBestPatch
         };
     }
 
-    private static IMethod NewLocalPpFunc(ModuleDefMD module, LeaderboardParts leaderboard, MethodDef localPp)
+    public static IMethod NewLocalPpFunc(ModuleDefMD module, LeaderboardParts leaderboard, IMethod localPp)
     {
         TypeRef func = new TypeRefUser(module, "System", "Func`2", module.CorLibTypes.AssemblyRef);
         GenericInstSig funcOfScore = new GenericInstSig(

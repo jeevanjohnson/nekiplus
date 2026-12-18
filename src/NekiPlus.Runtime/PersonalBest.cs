@@ -37,7 +37,7 @@ namespace NekiPlus.Runtime
         }
 
         // The player's row comes first, so a local score must have more pp to replace it.
-        private static TScore Pick<TScore>(PpBoard<TScore> board, TScore? playerRow, List<TScore> localScores)
+        internal static TScore Pick<TScore>(PpBoard<TScore> board, TScore? playerRow, List<TScore> localScores)
             where TScore : class, INekiScore
         {
             TScore best = playerRow ?? localScores[0];
