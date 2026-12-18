@@ -50,6 +50,25 @@ namespace NekiPlus.Runtime
             Shared.Ask(question, friends, done, calls);
         }
 
+        public static void RefreshShared(string profileStorePath, string profile)
+        {
+            Shared.Refresh(FriendBook.Shared(profileStorePath).Of(profile));
+        }
+
+        public void Refresh(List<Friend> friends)
+        {
+            FriendJob? previous;
+            lock (gate)
+            {
+                previous = current;
+            }
+            if (previous == null)
+            {
+                return;
+            }
+            Ask(previous.Question, friends, previous.Done, previous.Calls);
+            previous.Calls.Redraw();
+        }
         public static string? SharedNote(int beatmapId)
         {
             return Shared.Note(beatmapId);

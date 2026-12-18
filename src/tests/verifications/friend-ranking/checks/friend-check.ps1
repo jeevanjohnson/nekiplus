@@ -141,5 +141,127 @@ $idField.SetValue($user, 2)
 $userField.SetValue($made, $user)
 Write-Result 'score player id reads the row user id' ($playerIdGetter.Invoke($made, @()) -eq 2) ''
 
+
+$panelNames = 'NekiPlusFriendPanelNames', 'NekiPlusLookupFriend',
+    'NekiPlusOpenFriends', 'NekiPlusEmptyFriendsClick', 'NekiPlusLinkFriends'
+foreach ($name in $panelNames) {
+    Write-Result "panel helper $name exists" ($byName.ContainsKey($name)) ''
+}
+$panel = $byName['NekiPlusFriendPanelNames'].DeclaringType
+Test-WholeType $panel 'profile screen'
+foreach ($constructor in $panel.GetConstructors($all)) {
+    try {
+        [Runtime.CompilerServices.RuntimeHelpers]::PrepareMethod($constructor.MethodHandle)
+        Write-Result 'jit profile constructor' $true ''
+    } catch {
+        Write-Result 'jit profile constructor' $false $_.Exception.InnerException.Message
+    }
+}
+$names = $byName['NekiPlusFriendPanelNames'].Invoke($null, @())
+Write-Result 'panel maps all native members' ($names.Count -eq 26) "($($names.Count))"
+$text = $assembly.GetType($names[0], $true)
+$vector = $assembly.GetType($names[1], $true)
+$color = $assembly.GetType($names[2], $true)
+$textConstructor = @($text.GetConstructors($all) | Where-Object {
+    $_.GetParameters().Count -eq 6 -and $_.GetParameters()[0].ParameterType -eq [string]
+})
+Write-Result 'panel native text constructor exists' ($textConstructor.Count -eq 1) ''
+$vectorConstructor = @($vector.GetConstructors() | Where-Object {
+    $_.GetParameters().Count -eq 2 -and
+    $_.GetParameters()[0].ParameterType -eq [single] -and
+    $_.GetParameters()[1].ParameterType -eq [single]
+})
+$colorConstructor = @($color.GetConstructors() | Where-Object {
+    $_.GetParameters().Count -eq 3 -and
+    $_.GetParameters()[0].ParameterType -eq [byte]
+})
+Write-Result 'panel native vector and color constructors are public' (
+    $vectorConstructor.Count -eq 1 -and $colorConstructor.Count -eq 1) ''
+$events = @($text.GetMethods([Reflection.BindingFlags]'Public,NonPublic,Instance') |
+    Where-Object { $_.Name -eq $names[16] -and $_.GetParameters().Count -eq 1 -and
+        $_.GetParameters()[0].ParameterType -eq [EventHandler] })
+Write-Result 'panel native click event binding exists' ($events.Count -eq 1) ''
+foreach ($index in @(5,6,7,8,9,10,11,12,13,14,22)) {
+    $field = $panel.GetField($names[$index], $all)
+    Write-Result "panel field mapping $index" ($null -ne $field) "$($names[$index])"
+}
+foreach ($index in @(17,18,20)) {
+    $field = $text.GetField($names[$index], [Reflection.BindingFlags]'Public,NonPublic,Instance')
+    Write-Result "sprite field mapping $index" ($null -ne $field) "$($names[$index])"
+}
+$row = @($panel.GetMethods($all) | Where-Object {
+    $_.Name -eq $names[3] -and $_.GetParameters().Count -eq 1
+})
+Write-Result 'panel adds rows through native list' ($row.Count -eq 1) ''
+$input = $panel.GetField($names[5], $all).FieldType
+Test-WholeType $input 'profile input'
+$inputKey = $input.GetMethod('HandleKey', $all)
+Write-Result 'input handles Enter before native unfocus' (
+    (Get-CalledNames $inputKey) -contains 'FriendPanelView.HandleInputKey') ''
+$scroll = $panel.GetField($names[12], $all).FieldType
+$resize = @($scroll.GetMethods($all) | Where-Object {
+    $_.Name -eq $names[21] -and $_.GetParameters().Count -eq 1 -and
+    $_.GetParameters()[0].ParameterType -eq $vector
+})
+Write-Result 'panel resizes native scroll list' ($resize.Count -eq 1) ''
+$user = $assembly.GetType($names[23], $true)
+$avatar = $assembly.GetType($names[25], $true)
+$userConstructor = @($user.GetConstructors($all) | Where-Object {
+    $_.GetParameters().Count -eq 2 -and
+    $_.GetParameters()[0].ParameterType -eq [int] -and
+    $_.GetParameters()[1].ParameterType -eq [string]
+})
+$avatarConstructor = @($avatar.GetConstructors($all) | Where-Object {
+    $_.GetParameters().Count -eq 5
+})
+$drawAvatar = @($user.GetMethods($all) | Where-Object {
+    $_.Name -eq $names[24] -and $_.GetParameters().Count -eq 2 -and
+    $_.GetParameters()[0].ParameterType -eq $avatar -and
+    $_.GetParameters()[1].ParameterType -eq [single]
+})
+Write-Result 'panel native avatar binding exists' (
+    $userConstructor.Count -eq 1 -and $avatarConstructor.Count -eq 1 -and
+    $drawAvatar.Count -eq 1) ''
+$panelCalls = @($panel.GetMethods($all)) + @($panel.GetConstructors($all)) |
+    Where-Object { $_.GetMethodBody() }
+foreach ($hook in @('Attach','Draw','Hint','Focus','Filter','HandleKey','Leave','Open','RegisterInput')) {
+    $found = @($panelCalls | Where-Object {
+        (Get-CalledNames $_) -contains "FriendPanelView.$hook"
+    })
+    Write-Result "profile hooks panel $hook" ($found.Count -ge 1) "($($found.Count))"
+}
+foreach ($noteName in @('NekiPlusAddNote','NekiPlusAddEmptyNote')) {
+    $linked = (Get-CalledNames $byName[$noteName]) -contains "$($panel.Name).NekiPlusLinkFriends"
+    Write-Result "empty friend link in $noteName" $linked ''
+}
+
+function Test-PanelFallback([Reflection.MethodBase]$method, [string]$hook) {
+    $il = $method.GetMethodBody().GetILAsByteArray()
+    $forward = $false
+    for ($index = 0; $index -lt $il.Length - 6; $index++) {
+        if ($il[$index] -ne 0x28) { continue }
+        try {
+            $called = $method.Module.ResolveMethod([BitConverter]::ToInt32($il, $index + 1))
+            if ($called.DeclaringType.Name -ne 'FriendPanelView' -or
+                $called.Name -ne $hook) { continue }
+            $branch = $index + 5
+            if ($il[$branch] -eq 0x25) { $branch++ }
+            if ($il[$branch] -eq 0x39 -or $il[$branch] -eq 0x3A) {
+                $forward = [BitConverter]::ToInt32($il, $branch + 1) -gt 0
+            } elseif ($il[$branch] -eq 0x2C -or $il[$branch] -eq 0x2D) {
+                $forward = $il[$branch + 1] -gt 0 -and $il[$branch + 1] -lt 128
+            }
+        } catch { }
+    }
+    Write-Result "panel $hook fallback reaches native code without looping" $forward ''
+}
+foreach ($hook in @('Draw','Hint','Focus','Filter','HandleKey')) {
+    $method = $panel.GetMethods($all) | Where-Object {
+        $_.GetMethodBody() -and (Get-CalledNames $_) -contains "FriendPanelView.$hook"
+    } | Select-Object -First 1
+    Test-PanelFallback $method $hook
+}
+Test-PanelFallback $inputKey 'HandleInputKey'
+
 "failures=$failures"
 exit $failures

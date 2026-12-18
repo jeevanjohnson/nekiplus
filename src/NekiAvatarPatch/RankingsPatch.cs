@@ -29,6 +29,9 @@ public static class RankingsPatch
         FetchedRankingPatch.Apply(calls, songSelect, leaderboard, rankingByPp, rankingFriends);
         FriendFetchPatch.Apply(module, runtime, fetch, leaderboard, helpers, rankingByPp, rankingFriends);
         FriendColourPatch.Apply(module, runtime, songSelect, row, helpers, rankingFriends);
+        FriendPanelTypes panel = FriendPanelPatch.Apply(
+            module, runtime, helpers, row);
+        TypeDef profiles = FriendProfilePatch.Apply(module, runtime, helpers);
         OptionsPatch.Apply(module, calls, showScore);
 
         FixBranchSizes(songSelect.SongSelect);
@@ -37,6 +40,10 @@ public static class RankingsPatch
         FixBranchSizes(fetch.Fetch.DeclaringType);
         FixBranchSizes(fetch.ApiClient);
         FixBranchSizes(leaderboard.ScoreType);
+        FixBranchSizes(panel.Profile);
+        FixBranchSizes(panel.Profile.BaseType.ResolveTypeDefThrow());
+        FixBranchSizes(panel.Input);
+        FixBranchSizes(profiles);
     }
 
     // Inserted code can push a short branch out of its range, so every touched body is re-sized.

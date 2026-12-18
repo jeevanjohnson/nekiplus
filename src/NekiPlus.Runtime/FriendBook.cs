@@ -65,6 +65,70 @@ namespace NekiPlus.Runtime
             }
         }
 
+        public void Rename(string source, string target)
+        {
+            lock (gate)
+            {
+                ReloadIfChanged();
+                List<Friend> friends = lists.TryGetValue(source,
+                    out List<Friend>? found) ? found : new List<Friend>();
+                lists.Remove(source);
+                lists.Remove(target);
+                lists[target] = friends;
+                Save();
+            }
+        }
+
+        public void Clone(string source, string target)
+        {
+            lock (gate)
+            {
+                ReloadIfChanged();
+                if (SameProfile(source, target)) return;
+                lists[target] = lists.TryGetValue(source,
+                    out List<Friend>? found)
+                    ? new List<Friend>(found) : new List<Friend>();
+                Save();
+            }
+        }
+
+        public void Merge(string source, string target)
+        {
+            lock (gate)
+            {
+                ReloadIfChanged();
+                if (SameProfile(source, target)) return;
+                List<Friend> combined = lists.TryGetValue(target,
+                    out List<Friend>? existing)
+                    ? new List<Friend>(existing) : new List<Friend>();
+                if (lists.TryGetValue(source, out List<Friend>? incoming))
+                {
+                    HashSet<long> ids = new HashSet<long>(
+                        combined.Select(friend => friend.Id));
+                    combined.AddRange(incoming.Where(friend =>
+                        ids.Add(friend.Id)));
+                }
+                lists.Remove(source);
+                lists[target] = combined;
+                Save();
+            }
+        }
+
+        public void Delete(string profile)
+        {
+            lock (gate)
+            {
+                ReloadIfChanged();
+                if (lists.Remove(profile)) Save();
+            }
+        }
+
+        private static bool SameProfile(string source, string target)
+        {
+            return string.Equals(source, target,
+                StringComparison.OrdinalIgnoreCase);
+        }
+
         private static bool IsSamePlayer(Friend friend, long id, string name)
         {
             if (id > 0)
