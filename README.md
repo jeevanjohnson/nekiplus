@@ -1,3 +1,5 @@
+<img src="assets/nekiplus.png" alt="nekiplus logo" width="128" />
+
 # nekiplus
 
 a launcher for the [neki client](https://nekigame.nekiak.com/) that includes features I wish it had.
