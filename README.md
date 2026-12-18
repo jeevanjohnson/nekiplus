@@ -17,4 +17,4 @@ this patcher has only been tested on windows :c
    ![patcher gui](docs/patcher.png)
 
 3. if your neki.exe isn't found, click the pencil to pick it, then click "launch".
-4. neki will launch and enjoy your experience!
+4. enjoy the features!
