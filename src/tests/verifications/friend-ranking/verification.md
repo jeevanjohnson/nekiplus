@@ -52,3 +52,7 @@
   open Local.
 - Seen working in game by the user 2026-12-18.
 - Evidence: screenshots, and `data/Logs/runtime.log`.
+
+- Centering regression: choose Friends on two maps with no friend scores, one
+  with your own score and one without. The empty message must share the same
+  horizontal center on both maps. Repeat while friend checks are loading.

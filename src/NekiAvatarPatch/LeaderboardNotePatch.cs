@@ -11,11 +11,10 @@ public static class LeaderboardNotePatch
     public const string WhenEmptyName = "NekiPlusAddEmptyNote";
 
     private const float NoteSize = 10f;
-    private const float NoteLeft = 58f;
+    private const float NoteCenter = 134f;
     private const float NoteGap = 6f;
     private const float NoteRoom = 30f;
     private const float NoteDepth = 0.4f;
-    private const float EmptyNoteLeft = 20f;
     private const float EmptyNoteTop = 140f;
     private const byte NoteGrey = 170;
     private const byte Opaque = 255;
@@ -119,7 +118,7 @@ public static class LeaderboardNotePatch
             Instruction.Create(OpCodes.Ldfld, leaderboard.ScrollContent),
             Instruction.Create(OpCodes.Ldloc, note),
             Instruction.Create(OpCodes.Ldc_R4, NoteSize),
-            Instruction.Create(OpCodes.Ldc_R4, NoteLeft),
+            Instruction.Create(OpCodes.Ldc_R4, NoteCenter),
             Instruction.Create(OpCodes.Ldloc, listBottom),
             Instruction.Create(OpCodes.Ldc_R4, NoteGap),
             Instruction.Create(OpCodes.Add),
@@ -172,7 +171,7 @@ public static class LeaderboardNotePatch
             Instruction.Create(OpCodes.Ldfld, bestSprites),
             Instruction.Create(OpCodes.Ldloc, note),
             Instruction.Create(OpCodes.Ldc_R4, NoteSize),
-            Instruction.Create(OpCodes.Ldc_R4, EmptyNoteLeft),
+            Instruction.Create(OpCodes.Ldc_R4, NoteCenter),
             Instruction.Create(OpCodes.Ldc_R4, EmptyNoteTop),
         };
         body.AddRange(NewNoteText(leaderboard));
@@ -181,9 +180,10 @@ public static class LeaderboardNotePatch
         return AddTo(songSelect, method, body);
     }
 
-    // Expects the text, its size, then the x and y of its top left corner, on the stack.
+    // Expects the text, size, and top-center position on the stack.
     private static IEnumerable<Instruction> NewNoteText(LeaderboardParts leaderboard)
     {
+        (FieldDef Field, int Value) origin = TopCenter(leaderboard);
         return new[]
         {
             Instruction.Create(OpCodes.Newobj, leaderboard.NewVector),
@@ -197,7 +197,32 @@ public static class LeaderboardNotePatch
             Instruction.Create(OpCodes.Newobj, leaderboard.NewColor),
             Instruction.Create(OpCodes.Ldc_I4_0),
             Instruction.Create(OpCodes.Newobj, leaderboard.NewText),
+            Instruction.Create(OpCodes.Dup),
+            Instruction.CreateLdcI4(origin.Value),
+            Instruction.Create(OpCodes.Stfld, origin.Field),
         };
+    }
+
+    private static (FieldDef Field, int Value) TopCenter(
+        LeaderboardParts leaderboard)
+    {
+        TypeDef text = leaderboard.NewText.DeclaringType.ResolveTypeDefThrow();
+        List<FieldDef> fields = new List<FieldDef>();
+        for (TypeDef? parent = text; parent != null;
+            parent = parent.BaseType?.ResolveTypeDef())
+        {
+            fields.AddRange(parent.Fields);
+        }
+        FieldDef origin = ModuleSearch.Single(
+            fields.Where(field => field.FieldType.ToTypeDefOrRef()
+                ?.ResolveTypeDef()?.Fields.Any(value =>
+                    value.Name == "TopCentre") == true),
+            "text origin");
+        TypeDef origins = origin.FieldType.ToTypeDefOrRef()
+            .ResolveTypeDefThrow();
+        FieldDef center = origins.Fields.Single(field =>
+            field.Name == "TopCentre");
+        return (origin, Convert.ToInt32(center.Constant.Value));
     }
 
     private static MethodDef AddTo(SongSelectParts songSelect, MethodDef method, IEnumerable<Instruction> body)
