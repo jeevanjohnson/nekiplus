@@ -1,0 +1,46 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NekiAvatarPatch", "NekiAvatarPatch\NekiAvatarPatch.csproj", "{E64DA300-7AB0-4F0F-A99D-84365B210687}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NekiAvatarPatch.Cli", "NekiAvatarPatch.Cli\NekiAvatarPatch.Cli.csproj", "{D4CAAB39-B5B2-4776-AA72-83138A51176D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NekiTailored.Core", "NekiTailored.Core\NekiTailored.Core.csproj", "{9C0594AA-7783-43C6-A6A8-5D9DDD9E51C5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NekiTailored", "NekiTailored\NekiTailored.csproj", "{95FD5B8B-3D58-45F1-8152-8088F492D529}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NekiTailored.Tests", "NekiTailored.Tests\NekiTailored.Tests.csproj", "{35EC3177-A4DE-41F6-AA0E-7F7FC740FDCE}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{E64DA300-7AB0-4F0F-A99D-84365B210687}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E64DA300-7AB0-4F0F-A99D-84365B210687}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E64DA300-7AB0-4F0F-A99D-84365B210687}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E64DA300-7AB0-4F0F-A99D-84365B210687}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D4CAAB39-B5B2-4776-AA72-83138A51176D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D4CAAB39-B5B2-4776-AA72-83138A51176D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D4CAAB39-B5B2-4776-AA72-83138A51176D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D4CAAB39-B5B2-4776-AA72-83138A51176D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9C0594AA-7783-43C6-A6A8-5D9DDD9E51C5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9C0594AA-7783-43C6-A6A8-5D9DDD9E51C5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9C0594AA-7783-43C6-A6A8-5D9DDD9E51C5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9C0594AA-7783-43C6-A6A8-5D9DDD9E51C5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{95FD5B8B-3D58-45F1-8152-8088F492D529}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{95FD5B8B-3D58-45F1-8152-8088F492D529}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{95FD5B8B-3D58-45F1-8152-8088F492D529}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{95FD5B8B-3D58-45F1-8152-8088F492D529}.Release|Any CPU.Build.0 = Release|Any CPU
+		{35EC3177-A4DE-41F6-AA0E-7F7FC740FDCE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{35EC3177-A4DE-41F6-AA0E-7F7FC740FDCE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{35EC3177-A4DE-41F6-AA0E-7F7FC740FDCE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{35EC3177-A4DE-41F6-AA0E-7F7FC740FDCE}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

@@ -1,0 +1,11 @@
+bin/
+obj/
+*.user
+.vs/
+
+.claude/
+src/tests/verifications/*/runs/
+
+/game/
+/*.exe
+/settings.json
