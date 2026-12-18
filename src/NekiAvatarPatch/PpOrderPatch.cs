@@ -15,7 +15,7 @@ public static class PpOrderPatch
     private const byte NoteGrey = 170;
     private const byte Opaque = 255;
 
-    public static void Apply(
+    public static Instruction Apply(
         ModuleDefMD module,
         RuntimeCalls runtime,
         SongSelectParts songSelect,
@@ -27,13 +27,15 @@ public static class PpOrderPatch
         Instruction stored = refresh[leaderboard.ScoresStored];
         Instruction resized = refresh[leaderboard.ListResized];
         MethodDef addNote = AddNote(module, runtime, songSelect, leaderboard, setting);
+        List<Instruction> arrange = Arrange(runtime, songSelect, leaderboard, setting, ppByScoreId);
 
-        RankingDropdownPatch.InsertAfter(refresh, stored, Arrange(runtime, songSelect, leaderboard, setting, ppByScoreId));
+        RankingDropdownPatch.InsertAfter(refresh, stored, arrange);
         RankingDropdownPatch.InsertAfter(refresh, resized, new[]
         {
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Call, addNote),
         });
+        return arrange[arrange.Count - 1];
     }
 
     // The leaderboard draws from its shown list, so the pp order goes there and neki's own list keeps score order.
@@ -60,7 +62,7 @@ public static class PpOrderPatch
         return instructions;
     }
 
-    private static List<Instruction> PpOrderInputs(
+    public static List<Instruction> PpOrderInputs(
         SongSelectParts songSelect,
         LeaderboardParts leaderboard,
         NekiSetting setting)

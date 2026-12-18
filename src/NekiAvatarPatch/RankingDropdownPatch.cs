@@ -285,4 +285,22 @@ public static class RankingDropdownPatch
     {
         InsertBefore(body, body[body.IndexOf(anchor) + 1], added);
     }
+
+    // Branches that landed on target now land on the first added instruction.
+    public static void ReplaceKeepingBranches(IList<Instruction> body, Instruction target, IList<Instruction> added)
+    {
+        int index = body.IndexOf(target);
+        target.OpCode = added[0].OpCode;
+        target.Operand = added[0].Operand;
+        for (int offset = 1; offset < added.Count; offset++)
+        {
+            body.Insert(index + offset, added[offset]);
+        }
+    }
+
+    public static void InsertBeforeTarget(IList<Instruction> body, Instruction target, IList<Instruction> added)
+    {
+        Instruction original = new Instruction(target.OpCode, target.Operand);
+        ReplaceKeepingBranches(body, target, added.Append(original).ToList());
+    }
 }

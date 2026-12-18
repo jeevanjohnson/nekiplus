@@ -24,6 +24,12 @@ public static class OsuFolderResolver
 }
 "@
 [OsuFolderResolver]::Use($OsuFolder)
+Add-Type -TypeDefinition @"
+public static class PpFallback
+{
+    public static double? None<T>(T score) { return null; }
+}
+"@
 $assembly = [Reflection.Assembly]::LoadFrom($Exe)
 $all = [Reflection.BindingFlags]'Public, NonPublic, Instance, Static, DeclaredOnly'
 $failures = 0
@@ -46,11 +52,11 @@ $contract = $types | ForEach-Object { $_.GetInterfaces() } | Where-Object { $_.F
 $score = $types | Where-Object { $_.GetInterfaces() -contains $contract -and $_.BaseType.GetInterfaces() -notcontains $contract } | Select-Object -First 1
 Write-Result 'score implements INekiScore' ($null -ne $score) "$($score.Name)"
 
-$scoreMethods = 'get_OnlineId', 'get_Points', 'get_Combo', 'CopyAtRank'
+$scoreMethods = 'get_OnlineId', 'get_Points', 'get_Combo', 'get_Player', 'CopyAtRank'
 $added = @($types | ForEach-Object { $_.GetMethods($all) } | Where-Object {
     $_.Name -like 'NekiPlus*' -or ($_.DeclaringType -eq $score -and $scoreMethods -contains $_.Name)
 })
-Write-Result 'added methods found' ($added.Count -eq 9) "($($added.Count))"
+Write-Result 'added methods found' ($added.Count -eq 11) "($($added.Count))"
 foreach ($method in $added) {
     try {
         [Runtime.CompilerServices.RuntimeHelpers]::PrepareMethod($method.MethodHandle)
@@ -124,6 +130,26 @@ $loved = 7
 [object[]]$arguments = $scores, $shown, $ppById, $true, 1, $loved
 $same = $arrange.Invoke($null, $arguments)
 Write-Result 'loved map keeps neki list' ([object]::ReferenceEquals($same, $scores)) ''
+
+$map = $types | Where-Object { $_.GetNestedTypes($all) | Where-Object { $_.GetField('best', $all).FieldType -eq $score } } | Select-Object -First 1
+Test-WholeType $map 'beatmap'
+
+$playerField = Read-FieldToken $score.GetMethod('get_Player') 0x7B
+foreach ($row in $result) { $playerField.SetValue($row, "p$($idField.GetValue($row))") }
+$playerField.SetValue($result[2], 'me')
+$mine = New-Score 99 0
+$playerField.SetValue($mine, 'me')
+$local = [Activator]::CreateInstance($listType)
+$local.Add($mine)
+$ppById.Add(99, 250.0)
+$funcType = [Func`2].MakeGenericType($score, [Nullable[double]])
+$noLocalPp = [Delegate]::CreateDelegate($funcType, [PpFallback].GetMethod('None').MakeGenericMethod($score))
+$show = $runtime.GetType('NekiPlus.Runtime.PersonalBest').GetMethod('Show').MakeGenericMethod($score)
+[object[]]$arguments = $null, $local, $result, $shown, $ppById, $noLocalPp, $true, 1, $ranked
+$best = $show.Invoke($null, $arguments)
+$order = ($result | ForEach-Object { $playerField.GetValue($_) }) -join ','
+Write-Result 'pp personal best takes its pp place' ($order -eq 'p20,me,p30') "order $order"
+Write-Result 'pp personal best is ranked by pp' ($rankField.GetValue($best) -eq 2) "rank $($rankField.GetValue($best))"
 
 "failures=$failures"
 exit $failures

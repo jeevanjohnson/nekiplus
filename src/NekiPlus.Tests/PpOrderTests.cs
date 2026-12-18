@@ -26,6 +26,8 @@ public sealed class PpOrderTests
 
         public int Combo => 0;
 
+        public string Player => "";
+
         public INekiScore CopyAtRank(int rank)
         {
             return new FakeScore(OnlineId, Points, rank);

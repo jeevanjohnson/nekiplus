@@ -17,6 +17,11 @@ public sealed class RuntimeCalls
         RowScoreLine = GameRuntime.Method(module, runtime, "RowText", "ScoreLine");
         RowSideText = GameRuntime.Method(module, runtime, "RowText", "SideText");
         SectionsWithLast = GameRuntime.Method(module, runtime, "Sections", "WithLast");
+        PoolClear = GameRuntime.Method(module, runtime, "PersonalBestPool", "Clear");
+        PoolAdd = GameRuntime.Method(module, runtime, "PersonalBestPool", "Add");
+        PoolOf = GameRuntime.Method(module, runtime, "PersonalBestPool", "Of");
+        PersonalBestShow = GameRuntime.Method(module, runtime, "PersonalBest", "Show");
+        WantsLocalPp = GameRuntime.Method(module, runtime, "PersonalBest", "WantsLocalPp");
     }
 
     public IMethod PpTwin { get; }
@@ -30,6 +35,11 @@ public sealed class RuntimeCalls
     public IMethod RowScoreLine { get; }
     public IMethod RowSideText { get; }
     public IMethod SectionsWithLast { get; }
+    public IMethod PoolClear { get; }
+    public IMethod PoolAdd { get; }
+    public IMethod PoolOf { get; }
+    public IMethod PersonalBestShow { get; }
+    public IMethod WantsLocalPp { get; }
 
     public static RuntimeCalls Import(ModuleDefMD module, ModuleDefMD runtime)
     {

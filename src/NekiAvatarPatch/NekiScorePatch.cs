@@ -23,6 +23,7 @@ public static class NekiScorePatch
         ModuleDefMD runtime,
         LeaderboardParts leaderboard,
         RowParts row,
+        PersonalBestParts best,
         FieldDef ppByScoreId)
     {
         TypeDef score = leaderboard.ScoreType;
@@ -34,6 +35,7 @@ public static class NekiScorePatch
         score.Methods.Add(Getter("get_OnlineId", module.CorLibTypes.Int64, LoadField(onlineId)));
         score.Methods.Add(Getter("get_Points", module.CorLibTypes.Int64, ReadPoints(score)));
         score.Methods.Add(Getter("get_Combo", module.CorLibTypes.Int32, LoadField(row.ComboOfScore)));
+        score.Methods.Add(Getter("get_Player", module.CorLibTypes.String, LoadField(best.PlayerOfScore)));
         score.Methods.Add(CopyAtRank(module, score, importedContract, leaderboard.RankOfScore));
     }
 

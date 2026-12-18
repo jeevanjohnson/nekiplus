@@ -15,6 +15,8 @@ public sealed class RowTextTests
         public long Points => 81_328_600;
         public int Combo => 2147;
 
+        public string Player => "";
+
         public INekiScore CopyAtRank(int rank)
         {
             return this;

@@ -8,6 +8,8 @@ namespace NekiPlus.Runtime
 
         int Combo { get; }
 
+        string Player { get; }
+
         INekiScore CopyAtRank(int rank);
     }
 }

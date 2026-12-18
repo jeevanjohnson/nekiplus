@@ -1,4 +1,5 @@
 using dnlib.DotNet;
+using dnlib.DotNet.Emit;
 
 namespace NekiAvatarPatch;
 
@@ -10,17 +11,20 @@ public static class GlobalPpRankingPatch
         SongSelectParts songSelect = SongSelectParts.Find(module);
         LeaderboardParts leaderboard = LeaderboardParts.Find(songSelect);
         RowParts row = RowParts.Find(songSelect, leaderboard);
+        PersonalBestParts best = PersonalBestParts.Find(songSelect, leaderboard, row);
         FieldDef ppByScoreId = NekiScorePatch.FindPpByScoreId(module);
         NekiSetting rankingByPp = NekiSetting.Add(module, NekiSetting.RankingByPpKey, startsOn: false);
         NekiSetting showScore = NekiSetting.Add(module, NekiSetting.ShowScoreOnPpBoardsKey, startsOn: true);
 
-        NekiScorePatch.Apply(module, runtime, leaderboard, row, ppByScoreId);
+        NekiScorePatch.Apply(module, runtime, leaderboard, row, best, ppByScoreId);
         RowTextPatch.Apply(calls, leaderboard, row, showScore);
-        PpOrderPatch.Apply(module, calls, songSelect, leaderboard, rankingByPp, ppByScoreId);
+        Instruction arranged = PpOrderPatch.Apply(module, calls, songSelect, leaderboard, rankingByPp, ppByScoreId);
+        PersonalBestPatch.Apply(module, calls, songSelect, leaderboard, best, rankingByPp, ppByScoreId, arranged);
         RankingDropdownPatch.Apply(module, calls, songSelect, leaderboard, rankingByPp);
         OptionsPatch.Apply(module, calls, showScore);
 
         FixBranchSizes(songSelect.SongSelect);
+        FixBranchSizes(best.PickBest.DeclaringType);
         FixBranchSizes(rankingByPp.Field.DeclaringType);
     }
 
