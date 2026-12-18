@@ -12,6 +12,7 @@ public static class NekiPatcher
         AvatarHostPatch.Apply(module);
         AvatarGatePatch.Apply(module);
         RowAvatarOwnerPatch.Apply(module);
+        LaunchNoticePatch.Apply(module);
 
         ModuleWriterOptions options = new ModuleWriterOptions(module);
         options.MetadataOptions.Flags |= MetadataFlags.PreserveAll;

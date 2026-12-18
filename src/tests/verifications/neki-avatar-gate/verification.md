@@ -16,7 +16,8 @@ The patched clone at `game\neki.exe` next to `nekiplus.exe` (made by the launche
 - **C3**: The clone's own downloader fetches `https://a.ppy.sh/2` as `200 image/*`
   and still refuses `https://osu.ppy.sh/home` with "ppy.sh hosts are permanently blocked".
 - **C4**: Decompiling the clone and the original differs only in the avatar host
-  string, the one added gate check, and the Personal Best avatar change (C5).
+  string, the one added gate check, the Personal Best avatar change (C5), and the
+  launch notice (see `launch-notice/verification.md`).
 - **C5**: The leaderboard row's avatar owner (`NekiAvatarOwner`) returns the row's user when
   its osu! id is above 0; otherwise the local profile for the Personal Best row and for any row
   whose player name equals the profile name (ignoring case); otherwise nothing.
