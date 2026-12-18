@@ -1,4 +1,4 @@
-namespace NekiTailored.Core;
+namespace NekiPlus.Core;
 
 public static class NekiLocator
 {

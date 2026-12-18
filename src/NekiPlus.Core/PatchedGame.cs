@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using NekiAvatarPatch;
 
-namespace NekiTailored.Core;
+namespace NekiPlus.Core;
 
 public sealed class PatchedGame
 {

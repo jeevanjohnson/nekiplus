@@ -7,7 +7,7 @@ the following features are included (will be updated as I add more):
 
 ## warning!
 
-this patcher has only been tested on windows :(
+this patcher has only been tested on windows :c
 
 ## getting started
 
@@ -16,5 +16,5 @@ this patcher has only been tested on windows :(
 
    ![patcher gui](docs/patcher.png)
 
-3. select your neki.exe file and click "patch".
+3. if your neki.exe isn't found, click the pencil to pick it, then click "launch".
 4. neki will launch and enjoy your experience!

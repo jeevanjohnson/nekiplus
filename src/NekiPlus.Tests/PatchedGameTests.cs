@@ -1,7 +1,7 @@
-using NekiTailored.Core;
+using NekiPlus.Core;
 using Xunit;
 
-namespace NekiTailored.Tests;
+namespace NekiPlus.Tests;
 
 public sealed class PatchedGameTests
 {

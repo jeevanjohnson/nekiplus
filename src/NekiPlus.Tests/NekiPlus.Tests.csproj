@@ -14,7 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\NekiTailored.Core\NekiTailored.Core.csproj" />
+    <ProjectReference Include="..\NekiPlus.Core\NekiPlus.Core.csproj" />
   </ItemGroup>
 
 </Project>

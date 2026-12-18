@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace NekiTailored.Core;
+namespace NekiPlus.Core;
 
 public sealed record LauncherSettings(string? NekiExePath)
 {

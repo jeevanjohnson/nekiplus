@@ -4,7 +4,7 @@ set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../../../.."
 original="${ORIGINAL_EXE:-C:/Users/jeeva/AppData/Local/Programs/neki/neki.exe}"
-patched="${PATCHED_EXE:-C:/Users/jeeva/Desktop/Neki Tailored/game/neki.exe}"
+patched="${PATCHED_EXE:-$root/../game/neki.exe}"
 evidence="$1"
 mkdir -p "$evidence"
 

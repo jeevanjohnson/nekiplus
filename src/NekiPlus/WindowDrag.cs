@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace NekiTailored;
+namespace NekiPlus;
 
 public static class WindowDrag
 {

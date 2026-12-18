@@ -1,12 +1,12 @@
-using NekiTailored.Core;
+using NekiPlus.Core;
 
-namespace NekiTailored.Tests;
+namespace NekiPlus.Tests;
 
 public sealed class FakeInstall : IDisposable
 {
     public FakeInstall()
     {
-        Root = Path.Combine(Path.GetTempPath(), "neki-tailored-test-" + Guid.NewGuid().ToString("N"));
+        Root = Path.Combine(Path.GetTempPath(), "nekiplus-test-" + Guid.NewGuid().ToString("N"));
         InstallFolder = Path.Combine(Root, "install");
         GameFolder = Path.Combine(Root, "game");
         Directory.CreateDirectory(Path.Combine(InstallFolder, "data", "profiles"));

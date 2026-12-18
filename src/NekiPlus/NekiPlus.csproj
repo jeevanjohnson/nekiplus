@@ -6,12 +6,17 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <AssemblyName>Neki Tailored</AssemblyName>
+    <AssemblyName>nekiplus</AssemblyName>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\NekiTailored.Core\NekiTailored.Core.csproj" />
+    <EmbeddedResource Include="Fonts\Quicksand.ttf" LogicalName="Quicksand.ttf" />
+    <None Include="Fonts\OFL.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NekiPlus.Core\NekiPlus.Core.csproj" />
   </ItemGroup>
 
 </Project>

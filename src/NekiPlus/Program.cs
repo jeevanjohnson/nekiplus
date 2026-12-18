@@ -1,4 +1,4 @@
-namespace NekiTailored;
+namespace NekiPlus;
 
 public static class Program
 {

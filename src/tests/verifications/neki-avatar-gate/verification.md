@@ -1,6 +1,6 @@
 # neki avatar gate
 
-The patched clone at `Neki Tailored\game\neki.exe` (made by the launcher) may reach
+The patched clone at `game\neki.exe` next to `nekiplus.exe` (made by the launcher) may reach
 `https://a.ppy.sh/<user id>` and no other ppy.sh address.
 
 ## Setup

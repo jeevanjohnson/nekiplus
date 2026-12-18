@@ -7,11 +7,11 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NekiAvatarPatch", "NekiAvat
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NekiAvatarPatch.Cli", "NekiAvatarPatch.Cli\NekiAvatarPatch.Cli.csproj", "{D4CAAB39-B5B2-4776-AA72-83138A51176D}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NekiTailored.Core", "NekiTailored.Core\NekiTailored.Core.csproj", "{9C0594AA-7783-43C6-A6A8-5D9DDD9E51C5}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NekiPlus.Core", "NekiPlus.Core\NekiPlus.Core.csproj", "{9C0594AA-7783-43C6-A6A8-5D9DDD9E51C5}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NekiTailored", "NekiTailored\NekiTailored.csproj", "{95FD5B8B-3D58-45F1-8152-8088F492D529}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NekiPlus", "NekiPlus\NekiPlus.csproj", "{95FD5B8B-3D58-45F1-8152-8088F492D529}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NekiTailored.Tests", "NekiTailored.Tests\NekiTailored.Tests.csproj", "{35EC3177-A4DE-41F6-AA0E-7F7FC740FDCE}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NekiPlus.Tests", "NekiPlus.Tests\NekiPlus.Tests.csproj", "{35EC3177-A4DE-41F6-AA0E-7F7FC740FDCE}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
