@@ -18,10 +18,13 @@ public sealed class LauncherForm : Form
     private static readonly Rectangle LocationArea = new Rectangle(28, 200, 310, 38);
     private static readonly Rectangle EditFace = new Rectangle(344, 200, 38, 38);
     private static readonly Rectangle HintArea = new Rectangle(28, 248, 354, 20);
+    private static readonly Rectangle SwitchFace = new Rectangle(85, 290, 240, 30);
     private static readonly Rectangle LaunchFace = new Rectangle(125, 348, 160, 44);
 
     private readonly string launcherFolder;
     private readonly PatchedGame game;
+    private readonly NekiWindowChoice nekiWindow;
+    private readonly NekiWindowSwitch nekiWindowSwitch = new NekiWindowSwitch();
     private readonly LocationPill location = new LocationPill();
     private readonly EditButton edit = new EditButton();
     private readonly TextLine hint = new TextLine(12f, Palette.Muted, slanted: false);
@@ -36,6 +39,7 @@ public sealed class LauncherForm : Form
     {
         this.launcherFolder = launcherFolder;
         game = new PatchedGame(Path.Combine(launcherFolder, "game"));
+        nekiWindow = new NekiWindowChoice(game.IniPath);
         updates = new UpdateFlow(updateChip, Environment.ProcessPath!);
 
         Text = Title;
@@ -52,6 +56,7 @@ public sealed class LauncherForm : Form
 
         AddHeader();
         AddLocationRow();
+        AddNekiWindowSwitch();
         AddLaunchButton();
         MouseDown += DragWindow;
 
@@ -97,7 +102,7 @@ public sealed class LauncherForm : Form
 
     private void AddHeader()
     {
-        CloseButton close = new CloseButton { Bounds = PaintedButton.BoundsAround(CloseFace), TabIndex = 3 };
+        CloseButton close = new CloseButton { Bounds = PaintedButton.BoundsAround(CloseFace), TabIndex = 4 };
         close.Click += (_, _) => Close();
 
         TextLine title = new TextLine(34f, Palette.Text, slanted: false) { Bounds = TitleArea, Text = Title };
@@ -106,7 +111,7 @@ public sealed class LauncherForm : Form
         tagline.MouseDown += DragWindow;
 
         updateChip.Bounds = PaintedButton.BoundsAround(UpdateFace);
-        updateChip.TabIndex = 2;
+        updateChip.TabIndex = 3;
 
         Controls.AddRange([updateChip, close, title, tagline]);
     }
@@ -123,6 +128,14 @@ public sealed class LauncherForm : Form
         Controls.AddRange([location, edit, hint]);
     }
 
+    private void AddNekiWindowSwitch()
+    {
+        nekiWindowSwitch.Bounds = PaintedButton.BoundsAround(SwitchFace);
+        nekiWindowSwitch.TabIndex = 2;
+        nekiWindowSwitch.Picked += PickNekiWindow;
+        Controls.Add(nekiWindowSwitch);
+    }
+
     private void AddLaunchButton()
     {
         launch.Bounds = PaintedButton.BoundsAround(LaunchFace);
@@ -136,12 +149,39 @@ public sealed class LauncherForm : Form
     {
         nekiExePath = exePath;
         launch.Enabled = exePath != null;
+        LoadNekiWindowChoice(exePath);
         if (exePath == null)
         {
             location.ShowMissing();
             return;
         }
         location.ShowFound(exePath);
+    }
+
+    private void LoadNekiWindowChoice(string? exePath)
+    {
+        try
+        {
+            nekiWindow.Load(exePath);
+        }
+        catch (IOException error)
+        {
+            ShowProblem("Couldn't read neki.ini: " + error.Message);
+        }
+        nekiWindowSwitch.Show(nekiWindow.ShowsNekiWindow);
+    }
+
+    private void PickNekiWindow(bool showsNekiWindow)
+    {
+        try
+        {
+            nekiWindow.Pick(showsNekiWindow);
+            ClearHint();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            ShowProblem("Couldn't save to neki.ini: " + error.Message);
+        }
     }
 
     private void ShowProblem(string message)
@@ -186,7 +226,7 @@ public sealed class LauncherForm : Form
         ClearHint();
         try
         {
-            await Task.Run(() => game.Prepare(originalExe));
+            await Task.Run(() => PrepareGame(originalExe));
             StartGame();
             Close();
         }
@@ -197,11 +237,18 @@ public sealed class LauncherForm : Form
         }
     }
 
+    private void PrepareGame(string originalExe)
+    {
+        game.Prepare(originalExe);
+        nekiWindow.Apply();
+    }
+
     private void SetBusy(bool busy)
     {
         launch.Text = busy ? PreparingText : LaunchText;
         launch.Enabled = !busy;
         edit.Enabled = !busy;
+        nekiWindowSwitch.Enabled = !busy;
     }
 
     private void StartGame()

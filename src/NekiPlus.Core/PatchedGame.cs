@@ -19,6 +19,8 @@ public sealed class PatchedGame
 
     public string ExePath => Path.Combine(gameFolder, ExeName);
 
+    public string IniPath => Path.Combine(gameFolder, IniName);
+
     public PrepareResult Prepare(string originalExe)
     {
         string originalFolder = Path.GetDirectoryName(originalExe)!;
