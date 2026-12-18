@@ -11,4 +11,18 @@
     <PackageReference Include="dnlib" Version="4.4.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\NekiPlus.Runtime\NekiPlus.Runtime.csproj"
+                      SetTargetFramework="TargetFramework=net48"
+                      ReferenceOutputAssembly="false"
+                      OutputItemType="GameRuntimeAssembly" />
+  </ItemGroup>
+
+  <!-- The patched game runs on .NET Framework 4.8, so it gets the net48 build, carried inside this assembly. -->
+  <Target Name="EmbedGameRuntime" AfterTargets="ResolveProjectReferences">
+    <ItemGroup>
+      <EmbeddedResource Include="@(GameRuntimeAssembly)" LogicalName="NekiPlus.Runtime.dll" />
+    </ItemGroup>
+  </Target>
+
 </Project>

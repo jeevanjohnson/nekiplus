@@ -21,6 +21,8 @@ public sealed class PatchedGame
 
     public string IniPath => Path.Combine(gameFolder, IniName);
 
+    public string RuntimePath => Path.Combine(gameFolder, GameRuntime.FileName);
+
     public PrepareResult Prepare(string originalExe)
     {
         string originalFolder = Path.GetDirectoryName(originalExe)!;
@@ -29,6 +31,7 @@ public sealed class PatchedGame
         bool copiedData = CopyDataOnce(originalFolder);
         CopyIniOnce(originalFolder);
         bool patched = PatchIfStale(originalExe);
+        WriteRuntimeIfChanged();
 
         return new PrepareResult(copiedData, patched);
     }
@@ -77,6 +80,17 @@ public sealed class PatchedGame
         File.Move(fresh, ExePath, overwrite: true);
         File.WriteAllText(stampPath, wantedStamp);
         return true;
+    }
+
+    // The patched exe calls into this library, so it must always match the patcher that made the exe.
+    private void WriteRuntimeIfChanged()
+    {
+        byte[] wanted = GameRuntime.Bytes();
+        bool upToDate = File.Exists(RuntimePath) && File.ReadAllBytes(RuntimePath).AsSpan().SequenceEqual(wanted);
+        if (!upToDate)
+        {
+            File.WriteAllBytes(RuntimePath, wanted);
+        }
     }
 
     private static string Stamp(string originalExe)

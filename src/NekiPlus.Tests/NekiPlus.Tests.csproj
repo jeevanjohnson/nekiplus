@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\NekiPlus.Core\NekiPlus.Core.csproj" />
+    <ProjectReference Include="..\NekiPlus.Runtime\NekiPlus.Runtime.csproj" />
   </ItemGroup>
 
 </Project>

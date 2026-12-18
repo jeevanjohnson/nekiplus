@@ -22,6 +22,19 @@ public sealed class PatchedGameTests
     }
 
     [Fact]
+    public void PrepareWritesTheRuntimeLibraryNextToThePatchedExe()
+    {
+        using FakeInstall install = new FakeInstall();
+        PatchedGame game = new PatchedGame(install.GameFolder);
+        game.Prepare(install.OriginalExe);
+        File.WriteAllText(game.RuntimePath, "stale");
+
+        game.Prepare(install.OriginalExe);
+
+        Assert.Equal(NekiAvatarPatch.GameRuntime.Bytes(), File.ReadAllBytes(game.RuntimePath));
+    }
+
+    [Fact]
     public void SecondPrepareChangesNothing()
     {
         using FakeInstall install = new FakeInstall();

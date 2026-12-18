@@ -13,6 +13,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NekiPlus", "NekiPlus\NekiPl
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NekiPlus.Tests", "NekiPlus.Tests\NekiPlus.Tests.csproj", "{35EC3177-A4DE-41F6-AA0E-7F7FC740FDCE}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NekiPlus.Runtime", "NekiPlus.Runtime\NekiPlus.Runtime.csproj", "{09182767-4927-4D1A-8C23-A40A0D9C107C}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -42,5 +44,9 @@ Global
 		{35EC3177-A4DE-41F6-AA0E-7F7FC740FDCE}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{35EC3177-A4DE-41F6-AA0E-7F7FC740FDCE}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{35EC3177-A4DE-41F6-AA0E-7F7FC740FDCE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{09182767-4927-4D1A-8C23-A40A0D9C107C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{09182767-4927-4D1A-8C23-A40A0D9C107C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{09182767-4927-4D1A-8C23-A40A0D9C107C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{09182767-4927-4D1A-8C23-A40A0D9C107C}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
