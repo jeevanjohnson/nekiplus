@@ -1,27 +1,20 @@
-# Neki Tailored
+# nekiplus
 
-A launcher for the neki osu! client. Clicking Launch makes `game\` a patched copy of your neki install
-and starts it. The patch shows leaderboard profile pictures, fetched only from `https://a.ppy.sh/<user id>`.
-Your original install is never changed.
+a launcher for the [neki client](https://nekigame.nekiak.com/) that includes features I wish it had.
 
-## Layout
-- `src/NekiTailored`: the launcher window.
-- `src/NekiTailored.Core`: finds neki and builds the patched copy.
-- `src/NekiAvatarPatch`: the IL patches (dnlib).
-- `src/NekiAvatarPatch.Cli`: command-line patcher.
-- `src/NekiTailored.Tests`: unit tests.
-- `src/tests/verifications`: end-to-end checks.
+the following features are included (will be updated as I add more):
+- fixed leaderboard profile pictures
 
-## Build
-Needs the .NET 8 SDK.
+## warning!
 
-```powershell
-./src/build.ps1
-```
+this patcher has only been tested on windows :(
 
-This writes `Neki Tailored.exe` to the repo root.
+## getting started
 
-## Test
-```powershell
-dotnet test src/NekiTailored.Tests -c Release
-```
+1. download the latest build from the [releases](../../releases) page.
+2. then launch the patcher, the following gui should show up:
+
+   ![patcher gui](docs/patcher.png)
+
+3. select your neki.exe file and click "patch".
+4. neki will launch and enjoy your experience!
