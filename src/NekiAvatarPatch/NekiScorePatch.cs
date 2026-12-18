@@ -36,6 +36,7 @@ public static class NekiScorePatch
         score.Methods.Add(Getter("get_Points", module.CorLibTypes.Int64, ReadPoints(score)));
         score.Methods.Add(Getter("get_Combo", module.CorLibTypes.Int32, LoadField(row.ComboOfScore)));
         score.Methods.Add(Getter("get_Player", module.CorLibTypes.String, LoadField(best.PlayerOfScore)));
+        score.Methods.Add(Getter("get_PlayerId", module.CorLibTypes.Int64, ReadPlayerId(row)));
         score.Methods.Add(CopyAtRank(module, score, importedContract, leaderboard.RankOfScore));
     }
 
@@ -107,6 +108,24 @@ public static class NekiScorePatch
         {
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldfld, field),
+        };
+    }
+
+    private static IList<Instruction> ReadPlayerId(RowParts row)
+    {
+        Instruction known = Instruction.Create(OpCodes.Ldfld, row.IdOfUser);
+        Instruction read = Instruction.Create(OpCodes.Conv_I8);
+        return new List<Instruction>
+        {
+            Instruction.Create(OpCodes.Ldarg_0),
+            Instruction.Create(OpCodes.Ldfld, row.UserOfScore),
+            Instruction.Create(OpCodes.Dup),
+            Instruction.Create(OpCodes.Brtrue, known),
+            Instruction.Create(OpCodes.Pop),
+            Instruction.Create(OpCodes.Ldc_I4_0),
+            Instruction.Create(OpCodes.Br, read),
+            known,
+            read,
         };
     }
 

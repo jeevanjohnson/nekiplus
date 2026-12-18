@@ -26,11 +26,11 @@ public sealed class RankingChoiceTests
     {
         int top = RankingChoice.Top;
 
-        Assert.Equal(RankingChoice.PpTwin(top), RankingChoice.Shown(top, byPp: true, ppEntriesShown: true));
-        Assert.Equal(top, RankingChoice.Shown(top, byPp: true, ppEntriesShown: false));
-        Assert.Equal(top, RankingChoice.Shown(top, byPp: false, ppEntriesShown: true));
-        Assert.Equal(Local, RankingChoice.Shown(Local, byPp: true, ppEntriesShown: true));
-        Assert.Equal(LocalPerformance, RankingChoice.Shown(LocalPerformance, byPp: true, ppEntriesShown: true));
+        Assert.Equal(RankingChoice.PpTwin(top), RankingChoice.Shown(top, byPp: true, friends: false, ppEntriesShown: true));
+        Assert.Equal(top, RankingChoice.Shown(top, byPp: true, friends: false, ppEntriesShown: false));
+        Assert.Equal(top, RankingChoice.Shown(top, byPp: false, friends: false, ppEntriesShown: true));
+        Assert.Equal(Local, RankingChoice.Shown(Local, byPp: true, friends: false, ppEntriesShown: true));
+        Assert.Equal(LocalPerformance, RankingChoice.Shown(LocalPerformance, byPp: true, friends: false, ppEntriesShown: true));
     }
 
     [Theory]

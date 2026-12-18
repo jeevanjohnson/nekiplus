@@ -6,14 +6,27 @@ public sealed class RuntimeCalls
 {
     private RuntimeCalls(ModuleDefMD module, ModuleDefMD runtime)
     {
-        PpTwin = GameRuntime.Method(module, runtime, "RankingChoice", "PpTwin");
+        Pick = GameRuntime.Method(module, runtime, "RankingChoice", "Pick");
         IsPp = GameRuntime.Method(module, runtime, "RankingChoice", "IsPp");
+        IsFriend = GameRuntime.Method(module, runtime, "RankingChoice", "IsFriend");
+        OnlyResorts = GameRuntime.Method(module, runtime, "RankingChoice", "OnlyResorts");
+        FetchedAs = GameRuntime.Method(module, runtime, "RankingChoice", "FetchedAs");
+        MenuVisible = GameRuntime.Method(module, runtime, "RankingMenu", "Visible");
+        HasLeaderboard = GameRuntime.Method(module, runtime, "MapStatus", "HasLeaderboard");
+        MenuOffline = GameRuntime.Method(module, runtime, "RankingMenu", "Offline");
+        MenuScope = GameRuntime.Method(module, runtime, "RankingMenu", "Scope");
+        MenuScopeOf = GameRuntime.Method(module, runtime, "RankingMenu", "ScopeOf");
+        MenuSort = GameRuntime.Method(module, runtime, "RankingMenu", "Sort");
+        MenuCombine = GameRuntime.Method(module, runtime, "RankingMenu", "Combine");
+        MenuOffersPp = GameRuntime.Method(module, runtime, "RankingMenu", "OffersPp");
+        MenuOffersMods = GameRuntime.Method(module, runtime, "RankingMenu", "OffersMods");
+        MenuOffersPpMods = GameRuntime.Method(module, runtime, "RankingMenu", "OffersPpMods");
         Base = GameRuntime.Method(module, runtime, "RankingChoice", "Base");
         Shown = GameRuntime.Method(module, runtime, "RankingChoice", "Shown");
         GivesPp = GameRuntime.Method(module, runtime, "MapStatus", "GivesPp");
-        PpOrderApplies = GameRuntime.Method(module, runtime, "PpOrder", "Applies");
         PpOrderArrange = GameRuntime.Method(module, runtime, "PpOrder", "Arrange");
-        PpOrderNote = GameRuntime.Method(module, runtime, "PpOrder", "Note");
+        NoteUnderRows = GameRuntime.Method(module, runtime, "LeaderboardNote", "UnderRows");
+        NoteWhenEmpty = GameRuntime.Method(module, runtime, "LeaderboardNote", "WhenEmpty");
         RowScoreLine = GameRuntime.Method(module, runtime, "RowText", "ScoreLine");
         RowSideText = GameRuntime.Method(module, runtime, "RowText", "SideText");
         SectionsWithLast = GameRuntime.Method(module, runtime, "Sections", "WithLast");
@@ -24,14 +37,27 @@ public sealed class RuntimeCalls
         WantsLocalPp = GameRuntime.Method(module, runtime, "PersonalBest", "WantsLocalPp");
     }
 
-    public IMethod PpTwin { get; }
+    public IMethod Pick { get; }
     public IMethod IsPp { get; }
+    public IMethod IsFriend { get; }
+    public IMethod OnlyResorts { get; }
+    public IMethod FetchedAs { get; }
+    public IMethod MenuVisible { get; }
+    public IMethod HasLeaderboard { get; }
+    public IMethod MenuOffline { get; }
+    public IMethod MenuScope { get; }
+    public IMethod MenuScopeOf { get; }
+    public IMethod MenuSort { get; }
+    public IMethod MenuCombine { get; }
+    public IMethod MenuOffersPp { get; }
+    public IMethod MenuOffersMods { get; }
+    public IMethod MenuOffersPpMods { get; }
     public IMethod Base { get; }
     public IMethod Shown { get; }
     public IMethod GivesPp { get; }
-    public IMethod PpOrderApplies { get; }
     public IMethod PpOrderArrange { get; }
-    public IMethod PpOrderNote { get; }
+    public IMethod NoteUnderRows { get; }
+    public IMethod NoteWhenEmpty { get; }
     public IMethod RowScoreLine { get; }
     public IMethod RowSideText { get; }
     public IMethod SectionsWithLast { get; }

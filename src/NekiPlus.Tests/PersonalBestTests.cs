@@ -21,6 +21,8 @@ public sealed class PersonalBestTests
 
         public string Player { get; }
 
+        public long PlayerId => 0;
+
         public long OnlineId { get; }
 
         public long Points { get; }

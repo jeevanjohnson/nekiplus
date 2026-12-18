@@ -10,6 +10,8 @@ namespace NekiPlus.Runtime
 
         string Player { get; }
 
+        long PlayerId { get; }
+
         INekiScore CopyAtRank(int rank);
     }
 }

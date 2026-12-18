@@ -13,7 +13,7 @@ public static class NekiPatcher
         AvatarGatePatch.Apply(module);
         RowAvatarOwnerPatch.Apply(module);
         LaunchNoticePatch.Apply(module);
-        GlobalPpRankingPatch.Apply(module, GameRuntime.Load());
+        RankingsPatch.Apply(module, GameRuntime.Load());
 
         ModuleWriterOptions options = new ModuleWriterOptions(module);
         options.MetadataOptions.Flags |= MetadataFlags.PreserveAll;

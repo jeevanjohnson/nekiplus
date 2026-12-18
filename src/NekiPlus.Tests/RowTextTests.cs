@@ -17,6 +17,8 @@ public sealed class RowTextTests
 
         public string Player => "";
 
+        public long PlayerId => 0;
+
         public INekiScore CopyAtRank(int rank)
         {
             return this;

@@ -7,6 +7,7 @@ namespace NekiAvatarPatch;
 public sealed class NekiSetting
 {
     public const string RankingByPpKey = "NekiPlusRankingByPp";
+    public const string RankingFriendsKey = "NekiPlusRankingFriends";
     public const string ShowScoreOnPpBoardsKey = "NekiPlusShowScoreOnPpBoards";
 
     private const string NeighbourKey = "ProfileStatusRanked";

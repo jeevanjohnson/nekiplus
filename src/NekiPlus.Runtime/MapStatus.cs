@@ -9,5 +9,11 @@ namespace NekiPlus.Runtime
         {
             return status == Ranked || status == Approved;
         }
+
+        // Ranked, approved, qualified and loved maps have an online leaderboard; pending, graveyard and WIP maps do not.
+        public static bool HasLeaderboard(int status, int beatmapId)
+        {
+            return status >= Ranked && beatmapId > 0;
+        }
     }
 }

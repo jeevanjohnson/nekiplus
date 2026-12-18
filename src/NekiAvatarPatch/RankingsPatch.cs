@@ -3,7 +3,8 @@ using dnlib.DotNet.Emit;
 
 namespace NekiAvatarPatch;
 
-public static class GlobalPpRankingPatch
+// The song select leaderboard's extra rankings: Global (pp) and the four Friend rankings.
+public static class RankingsPatch
 {
     public static void Apply(ModuleDefMD module, ModuleDefMD runtime)
     {
@@ -12,20 +13,30 @@ public static class GlobalPpRankingPatch
         LeaderboardParts leaderboard = LeaderboardParts.Find(songSelect);
         RowParts row = RowParts.Find(songSelect, leaderboard);
         PersonalBestParts best = PersonalBestParts.Find(songSelect, leaderboard, row);
+        OnlineFetchParts fetch = OnlineFetchParts.Find(module);
         FieldDef ppByScoreId = NekiScorePatch.FindPpByScoreId(module);
         NekiSetting rankingByPp = NekiSetting.Add(module, NekiSetting.RankingByPpKey, startsOn: false);
+        NekiSetting rankingFriends = NekiSetting.Add(module, NekiSetting.RankingFriendsKey, startsOn: false);
         NekiSetting showScore = NekiSetting.Add(module, NekiSetting.ShowScoreOnPpBoardsKey, startsOn: true);
 
         NekiScorePatch.Apply(module, runtime, leaderboard, row, best, ppByScoreId);
+        NekiHelpers helpers = NekiHelpersPatch.Apply(module, runtime, fetch, songSelect, best, ppByScoreId);
         RowTextPatch.Apply(calls, leaderboard, row, showScore);
-        Instruction arranged = PpOrderPatch.Apply(module, calls, songSelect, leaderboard, rankingByPp, ppByScoreId);
+        Instruction arranged = PpOrderPatch.Apply(calls, songSelect, leaderboard, rankingByPp, ppByScoreId);
         PersonalBestPatch.Apply(module, calls, songSelect, leaderboard, best, rankingByPp, ppByScoreId, arranged);
-        RankingDropdownPatch.Apply(module, calls, songSelect, leaderboard, rankingByPp);
+        LeaderboardNotePatch.Apply(module, calls, songSelect, leaderboard, row, fetch, rankingByPp, rankingFriends);
+        RankingDropdownPatch.Apply(module, calls, songSelect, leaderboard, fetch, rankingByPp, rankingFriends);
+        FetchedRankingPatch.Apply(calls, songSelect, leaderboard, rankingByPp, rankingFriends);
+        FriendFetchPatch.Apply(module, runtime, fetch, leaderboard, helpers, rankingByPp, rankingFriends);
+        FriendColourPatch.Apply(module, runtime, songSelect, row, helpers, rankingFriends);
         OptionsPatch.Apply(module, calls, showScore);
 
         FixBranchSizes(songSelect.SongSelect);
         FixBranchSizes(best.PickBest.DeclaringType);
         FixBranchSizes(rankingByPp.Field.DeclaringType);
+        FixBranchSizes(fetch.Fetch.DeclaringType);
+        FixBranchSizes(fetch.ApiClient);
+        FixBranchSizes(leaderboard.ScoreType);
     }
 
     // Inserted code can push a short branch out of its range, so every touched body is re-sized.
