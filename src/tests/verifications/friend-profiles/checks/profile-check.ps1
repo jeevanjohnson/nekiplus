@@ -47,11 +47,35 @@ function Get-CalledNames([Reflection.MethodBase]$method) {
 }
 
 $types = $assembly.GetTypes()
+$withBodies = @($types | ForEach-Object { $_.GetMethods($all) } | Where-Object { $_.GetMethodBody() })
+$switch = @($withBodies | Where-Object {
+    $names = (Get-CalledNames $_) -join ' '
+    $_.IsStatic -and $_.ReturnType -eq [void] -and $_.GetParameters().Count -eq 1 -and
+    $_.GetParameters()[0].ParameterType -eq [string] -and
+    $names -match '\.SetValue' -and $names -match '\.NekiPlusReloadLeaderboard'
+})
+Write-Result 'profile switch reloads the leaderboard' ($switch.Count -eq 1) ''
+foreach ($method in $switch) {
+    try {
+        [Runtime.CompilerServices.RuntimeHelpers]::PrepareMethod($method.MethodHandle)
+        Write-Result 'profile switch JIT' $true ''
+    } catch { Write-Result 'profile switch JIT' $false $_.Exception.Message }
+}
+$playDelete = @($withBodies | Where-Object {
+    $_.IsStatic -and $_.GetParameters().Count -eq 1 -and
+    $_.GetParameters()[0].ParameterType.GetInterface('NekiPlus.Runtime.INekiScore') -and
+    (Get-CalledNames $_) -match '\.NekiPlusReloadLeaderboard$'
+})
+Write-Result 'profile play delete reloads the leaderboard' ($playDelete.Count -eq 1) ''
+$tagged = @($withBodies | Where-Object { (Get-CalledNames $_) -contains 'ProfileBoards.Tag' })
+Write-Result 'kept online lists are tagged by profile' ($tagged.Count -eq 3) "($($tagged.Count))"
 foreach ($operation in 'Rename', 'Clone', 'Merge', 'Delete') {
     $methods = @($types | ForEach-Object { $_.GetMethods($all) } |
         Where-Object { $_.GetMethodBody() -and
             (Get-CalledNames $_) -contains "FriendBook.$operation" })
     Write-Result "$operation native hook exists" ($methods.Count -eq 1) ''
+    $reloads = @($methods | Where-Object { (Get-CalledNames $_) -match '\.NekiPlusReloadLeaderboard$' })
+    Write-Result "$operation reloads the leaderboard" ($reloads.Count -eq 1) ''
     foreach ($method in $methods) {
         try {
             [Runtime.CompilerServices.RuntimeHelpers]::PrepareMethod($method.MethodHandle)

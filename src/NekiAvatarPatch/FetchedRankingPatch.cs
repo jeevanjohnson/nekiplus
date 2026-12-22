@@ -4,13 +4,15 @@ using dnlib.DotNet.Emit;
 namespace NekiAvatarPatch;
 
 // neki reuses a map's online scores when they were fetched for the ranking now picked.
-// Friend boards are tagged apart, so moving between maps never shows a Global list as a Friend one.
+// Friend boards and profiles are tagged apart, so moving between maps never shows a Global list as a Friend one,
+// or one profile's list to another.
 public static class FetchedRankingPatch
 {
     public static void Apply(
         RuntimeCalls runtime,
         SongSelectParts songSelect,
         LeaderboardParts leaderboard,
+        NekiHelpers helpers,
         NekiSetting rankingByPp,
         NekiSetting rankingFriends)
     {
@@ -19,7 +21,7 @@ public static class FetchedRankingPatch
         Instruction compared = FindComparedRanking(refresh, songSelect, map);
         IField fetchedRanking = (IField)refresh[refresh.IndexOf(compared) - 2].Operand;
 
-        RankingDropdownPatch.InsertAfter(refresh, compared, Tag(runtime, rankingByPp, rankingFriends));
+        RankingDropdownPatch.InsertAfter(refresh, compared, Tag(runtime, helpers, rankingByPp, rankingFriends));
         foreach (MethodDef method in map.Methods.Where(method => method.HasBody))
         {
             IList<Instruction> body = method.Body.Instructions;
@@ -29,12 +31,16 @@ public static class FetchedRankingPatch
                 .ToList();
             foreach (Instruction store in stores)
             {
-                RankingDropdownPatch.InsertBefore(body, store, Tag(runtime, rankingByPp, rankingFriends));
+                RankingDropdownPatch.InsertBefore(body, store, Tag(runtime, helpers, rankingByPp, rankingFriends));
             }
         }
     }
 
-    private static Instruction[] Tag(RuntimeCalls runtime, NekiSetting rankingByPp, NekiSetting rankingFriends)
+    private static Instruction[] Tag(
+        RuntimeCalls runtime,
+        NekiHelpers helpers,
+        NekiSetting rankingByPp,
+        NekiSetting rankingFriends)
     {
         return new[]
         {
@@ -43,6 +49,8 @@ public static class FetchedRankingPatch
             Instruction.Create(OpCodes.Ldsfld, rankingFriends.Field),
             Instruction.Create(OpCodes.Call, rankingFriends.Read),
             Instruction.Create(OpCodes.Call, runtime.FetchedAs),
+            Instruction.Create(OpCodes.Call, helpers.Profile),
+            Instruction.Create(OpCodes.Call, runtime.ProfileTag),
         };
     }
 

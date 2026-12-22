@@ -13,6 +13,7 @@ public sealed class LeaderboardParts
     public required int ScoresStored { get; init; }
     public required int ListResized { get; init; }
     public required FieldDef ShownScores { get; init; }
+    public required IField FetchedScores { get; init; }
     public required FieldDef ShownPp { get; init; }
     public required TypeDef ScoreType { get; init; }
     public required IField RankOfScore { get; init; }
@@ -62,6 +63,7 @@ public sealed class LeaderboardParts
             ScoresStored = stored,
             ListResized = resized,
             ShownScores = shownScores,
+            FetchedScores = (IField)body[stored].Operand,
             ShownPp = FindShownPp(songSelect.SongSelect, scoreType),
             ScoreType = scoreType,
             RankOfScore = FindRankField(body, scoreType),

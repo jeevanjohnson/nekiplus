@@ -26,12 +26,15 @@ public static class RankingsPatch
         PersonalBestPatch.Apply(module, calls, songSelect, leaderboard, best, rankingByPp, ppByScoreId, arranged);
         LeaderboardNotePatch.Apply(module, calls, songSelect, leaderboard, row, fetch, rankingByPp, rankingFriends);
         RankingDropdownPatch.Apply(module, calls, songSelect, leaderboard, fetch, rankingByPp, rankingFriends);
-        FetchedRankingPatch.Apply(calls, songSelect, leaderboard, rankingByPp, rankingFriends);
+        FetchedRankingPatch.Apply(calls, songSelect, leaderboard, helpers, rankingByPp, rankingFriends);
         FriendFetchPatch.Apply(module, runtime, fetch, leaderboard, helpers, rankingByPp, rankingFriends);
         FriendColourPatch.Apply(module, runtime, songSelect, row, helpers, rankingFriends);
         FriendPanelTypes panel = FriendPanelPatch.Apply(
             module, runtime, helpers, row);
         TypeDef profiles = FriendProfilePatch.Apply(module, runtime, helpers);
+        ProfileSwitchPatch.Apply(profiles, fetch, helpers.ReloadLeaderboard);
+        DeletedScoreParts deleted = DeletedScoreParts.Find(leaderboard, best, profiles);
+        DeletedScorePatch.Apply(module, leaderboard, deleted, helpers.ReloadLeaderboard);
         OptionsPatch.Apply(module, calls, showScore);
         InGameScoreboardPatch.Apply(module, runtime, songSelect, leaderboard, rankingByPp, showScore, ppByScoreId);
 
@@ -45,6 +48,7 @@ public static class RankingsPatch
         FixBranchSizes(panel.Profile.BaseType.ResolveTypeDefThrow());
         FixBranchSizes(panel.Input);
         FixBranchSizes(profiles);
+        FixBranchSizes(deleted.ScoreStore);
     }
 
     // Inserted code can push a short branch out of its range, so every touched body is re-sized.

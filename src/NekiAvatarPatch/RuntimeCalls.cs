@@ -11,6 +11,7 @@ public sealed class RuntimeCalls
         IsFriend = GameRuntime.Method(module, runtime, "RankingChoice", "IsFriend");
         OnlyResorts = GameRuntime.Method(module, runtime, "RankingChoice", "OnlyResorts");
         FetchedAs = GameRuntime.Method(module, runtime, "RankingChoice", "FetchedAs");
+        ProfileTag = GameRuntime.Method(module, runtime, "ProfileBoards", "Tag");
         MenuVisible = GameRuntime.Method(module, runtime, "RankingMenu", "Visible");
         HasLeaderboard = GameRuntime.Method(module, runtime, "MapStatus", "HasLeaderboard");
         MenuOffline = GameRuntime.Method(module, runtime, "RankingMenu", "Offline");
@@ -42,6 +43,7 @@ public sealed class RuntimeCalls
     public IMethod IsFriend { get; }
     public IMethod OnlyResorts { get; }
     public IMethod FetchedAs { get; }
+    public IMethod ProfileTag { get; }
     public IMethod MenuVisible { get; }
     public IMethod HasLeaderboard { get; }
     public IMethod MenuOffline { get; }

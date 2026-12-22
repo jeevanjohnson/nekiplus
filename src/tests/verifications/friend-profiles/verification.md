@@ -11,6 +11,9 @@
 - **C2**: rename moves, clone copies, merge joins by user id and removes
   the source, and delete removes the profile key. identity ignores case.
 - **C3**: all four patched native methods JIT in the 32-bit game runtime.
+- **C4**: switching profile reloads the leaderboard, and an online list kept
+  for one profile is never reused for another. rename, clone, merge and delete
+  reload it too.
 
 ## Checks
 - run `dotnet test src/NekiPlus.Tests` for persisted storage rules.
@@ -23,6 +26,9 @@
 - manual: in a test game copy, cancel each manager action and confirm the
   saved list is unchanged. complete each action and reopen its friend panel.
   record names and friend ids before and after. this remains a manual check.
+- manual for C4: on Global, Friends and Local, switch profile. the rows and
+  personal best change to the new profile without leaving the map; go to a map
+  seen before the switch and it does not show the old profile's score.
 
 ## Teardown
 - remove temporary test files; leave the player's running game untouched.

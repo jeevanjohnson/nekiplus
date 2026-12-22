@@ -56,7 +56,7 @@ $scoreMethods = 'get_OnlineId', 'get_Points', 'get_Combo', 'get_Player', 'get_Pl
 $added = @($types | ForEach-Object { $_.GetMethods($all) } | Where-Object {
     $_.Name -like 'NekiPlus*' -or ($_.DeclaringType -eq $score -and $scoreMethods -contains $_.Name)
 })
-Write-Result 'added methods found' ($added.Count -eq 28) "($($added.Count))"
+Write-Result 'added methods found' ($added.Count -eq 30) "($($added.Count))"
 foreach ($method in $added) {
     try {
         [Runtime.CompilerServices.RuntimeHelpers]::PrepareMethod($method.MethodHandle)
@@ -150,6 +150,31 @@ $best = $show.Invoke($null, $arguments)
 $order = ($result | ForEach-Object { $playerField.GetValue($_) }) -join ','
 Write-Result 'pp personal best takes its pp place' ($order -eq 'p20,me,p30') "order $order"
 Write-Result 'pp personal best is ranked by pp' ($rankField.GetValue($best) -eq 2) "rank $($rankField.GetValue($best))"
+
+$store = $byName['NekiPlusForgetFetchedScores'].DeclaringType
+Test-WholeType $store 'score store'
+$deleteOne = $store.GetMethods($all) | Where-Object {
+    (($_.GetParameters() | ForEach-Object { $_.ParameterType.Name }) -join ',') -eq 'String,String,Boolean'
+}
+$fetchedScores = $map.GetFields($all) | Where-Object { $_.FieldType -eq $listType }
+$mapsType = [Collections.Generic.Dictionary`2].MakeGenericType([string], $map)
+$mapsByHash = $types | ForEach-Object { $_.GetFields($all) } | Where-Object { $_.IsStatic -and $_.FieldType -eq $mapsType }
+$storeType = [Collections.Generic.Dictionary`2].MakeGenericType([string], $listType)
+foreach ($field in $store.GetFields($all) | Where-Object { $_.FieldType -eq $storeType -and -not $_.IsInitOnly }) {
+    $field.SetValue($null, [Activator]::CreateInstance($storeType))
+}
+$maps = [Activator]::CreateInstance($mapsType)
+foreach ($hash in 'played', 'other') {
+    $made = [Runtime.Serialization.FormatterServices]::GetUninitializedObject($map)
+    $fetchedScores.SetValue($made, $scores)
+    $maps.Add($hash, $made)
+}
+@($mapsByHash)[0].SetValue($null, $maps)
+[void]$deleteOne.Invoke($null, [object[]]('played', 'score', $false))
+[void]$deleteOne.Invoke($null, [object[]]('unknown', 'score', $false))
+Write-Result 'delete drops the map''s kept online scores' ($fetchedScores.GetValue($maps['played']).Count -eq 0) ''
+Write-Result 'delete keeps other maps'' online scores' ($fetchedScores.GetValue($maps['other']).Count -eq 3) ''
+Write-Result 'delete leaves the list on show alone' ($scores.Count -eq 3) "count $($scores.Count)"
 
 "failures=$failures"
 exit $failures

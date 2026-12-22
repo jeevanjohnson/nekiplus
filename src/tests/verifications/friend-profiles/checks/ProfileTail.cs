@@ -88,6 +88,8 @@ public static class ProfileTail
                 MethodInfo called = (MethodInfo)method.Module.ResolveMethod(
                     BitConverter.ToInt32(bytes, index));
                 index += 4;
+                if (called.Name == "NekiPlusReloadLeaderboard")
+                    continue;
                 if (called.Name == "NekiPlusProfileStore")
                     emit.Emit(OpCodes.Ldarg_3);
                 else emit.Emit(code == 0x28 ? OpCodes.Call : OpCodes.Callvirt,

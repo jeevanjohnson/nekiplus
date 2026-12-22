@@ -73,6 +73,7 @@ public static class FriendProfilePatch
             }
             hook.Add(Instruction.Create(OpCodes.Callvirt,
                 GameRuntime.Method(module, runtime, "FriendBook", operation)));
+            hook.Add(Instruction.Create(OpCodes.Call, helpers.ReloadLeaderboard));
             hook.Add(done);
             RankingDropdownPatch.ReplaceKeepingBranches(body, end, hook);
         }

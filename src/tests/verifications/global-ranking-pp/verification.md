@@ -23,6 +23,8 @@
   score or own row (online pp first, local pp otherwise), placed and ranked by
   pp in place of the player's row; it has no rank when it misses a full board;
   off pp boards it is neki's own. Real neki scores go through the same path.
+- **P9**: Deleting a local score drops the online scores kept for that map only,
+  without touching the list on show, so the next leaderboard refresh asks again.
 - **P6** (manual): In game, the dropdown lists Global Ranking (pp) after Global
   Ranking and Global (pp, Selected Mods) after Global Ranking (Selected
   Mods), neither cut off; picking one shows pp per row, pp order, and "top N by score, sorted by
@@ -38,6 +40,12 @@
 - Run: `checks/run.sh <evidence folder>`. It patches a copy, adds the runtime and
   runs `checks/patched-check.ps1`.
 - Expect: every line PASS, `failures=0`.
+### P9
+- Run: the "delete ..." lines of the P4 run.
+- Control: remove the `ForgetBeforeDelete` calls; the "delete drops" line fails.
+- In game: on Global, right-click your own local score, delete it; the row and
+  Personal Best update without leaving the map. Repeat with a play deleted from
+  the profile screen's bin.
 ### P5
 - Run: `dotnet test src/NekiPlus.Tests --filter PrepareWritesTheRuntimeLibrary`.
 ### P6

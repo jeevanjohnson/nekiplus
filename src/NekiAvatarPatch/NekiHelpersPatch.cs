@@ -3,7 +3,11 @@ using dnlib.DotNet.Emit;
 
 namespace NekiAvatarPatch;
 
-public sealed record NekiHelpers(MethodDef Calls, MethodDef Profile, MethodDef ProfileStore);
+public sealed record NekiHelpers(
+    MethodDef Calls,
+    MethodDef Profile,
+    MethodDef ProfileStore,
+    MethodDef ReloadLeaderboard);
 
 // Small static methods inside neki that hand its API client, settings and game thread to the runtime.
 public static class NekiHelpersPatch
@@ -13,6 +17,7 @@ public static class NekiHelpersPatch
     public const string ProfileName = "NekiPlusProfile";
     public const string ProfileStoreName = "NekiPlusProfileStore";
     public const string RedrawName = "NekiPlusRedrawLeaderboard";
+    public const string ReloadName = "NekiPlusReloadLeaderboard";
 
     private const string EmptyScores = "{\"scores\":[]}";
     private const string ProfileStoreFile = "neki.profile";
@@ -26,11 +31,12 @@ public static class NekiHelpersPatch
         FieldDef ppByScoreId)
     {
         TypeDef home = fetch.Fetch.DeclaringType;
-        MethodDef redraw = AddRedraw(module, songSelect, best);
+        MethodDef redraw = AddRefresh(module, songSelect, best, RedrawName, OpCodes.Ldc_I4_1);
         return new NekiHelpers(
             AddCalls(module, runtime, fetch, redraw, ppByScoreId),
             AddProfile(module, fetch, home),
-            AddProfileStore(module, fetch, home));
+            AddProfileStore(module, fetch, home),
+            AddRefresh(module, songSelect, best, ReloadName, OpCodes.Ldc_I4_0));
     }
 
     private static MethodDef NewStatic(string name, MethodSig signature)
@@ -190,19 +196,25 @@ public static class NekiHelpersPatch
         });
     }
 
-    // Answers after the first arrive when neki no longer waits for them, so the leaderboard is drawn again.
-    private static MethodDef AddRedraw(ModuleDefMD module, SongSelectParts songSelect, PersonalBestParts best)
+    // Redraw shows the scores neki has, for answers that arrive when neki no longer waits for them.
+    // Reload also asks online again when neki has none.
+    private static MethodDef AddRefresh(
+        ModuleDefMD module,
+        SongSelectParts songSelect,
+        PersonalBestParts best,
+        string name,
+        OpCode onlyKeptScores)
     {
         TypeDef songSelectType = songSelect.SongSelect;
-        MethodDef redraw = NewStatic(RedrawName, MethodSig.CreateStatic(module.CorLibTypes.Void));
+        MethodDef refresh = NewStatic(name, MethodSig.CreateStatic(module.CorLibTypes.Void));
         Instruction notShown = Instruction.Create(OpCodes.Pop);
-        return Add(songSelectType, redraw, new[]
+        return Add(songSelectType, refresh, new[]
         {
             Instruction.Create(OpCodes.Ldsfld, CurrentScreen(best)),
             Instruction.Create(OpCodes.Isinst, songSelectType),
             Instruction.Create(OpCodes.Dup),
             Instruction.Create(OpCodes.Brfalse, notShown),
-            Instruction.Create(OpCodes.Ldc_I4_1),
+            Instruction.Create(onlyKeptScores),
             Instruction.Create(OpCodes.Call, songSelect.Refresh),
             Instruction.Create(OpCodes.Ret),
             notShown,
