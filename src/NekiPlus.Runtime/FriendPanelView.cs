@@ -418,20 +418,31 @@ namespace NekiPlus.Runtime
                         }
                     }
                     catch (Exception) { error = "could not look up username."; }
-                    calls.OnGameThread(() =>
-                    {
-                        adding = false;
-                        if (IsClosed()) return;
-                        Message = error ?? FriendPanel.Add(book, profile, found)
-                            ?? "";
-                        if (Message.Length == 0)
-                        {
-                            SetInput("");
-                            FriendRanking.RefreshShared(store, profile);
-                        }
-                        Redraw();
-                    });
+                    calls.OnGameThread(() => FinishAdd(found, error));
                 });
+            }
+
+            // A player who left the friends view still gets the friend they asked for, but sees nothing change.
+            private void FinishAdd(Friend? found, string? lookupError)
+            {
+                adding = false;
+                string? problem = lookupError
+                    ?? FriendPanel.Add(book, profile, found);
+                bool added = problem == null;
+                if (added)
+                {
+                    FriendRanking.RefreshShared(store, profile);
+                }
+                if (!Active || IsClosed())
+                {
+                    return;
+                }
+                Message = problem ?? "";
+                if (added)
+                {
+                    SetInput("");
+                }
+                Redraw();
             }
 
             public void HeaderLink(
