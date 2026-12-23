@@ -11,7 +11,7 @@ public sealed class LeaderboardParts
     private const int FirstStatusWithOnlineScores = 4;
 
     public required int ScoresStored { get; init; }
-    public required int ListResized { get; init; }
+    public required Instruction ListResized { get; init; }
     public required FieldDef ShownScores { get; init; }
     public required IField FetchedScores { get; init; }
     public required FieldDef ShownPp { get; init; }
@@ -61,7 +61,7 @@ public sealed class LeaderboardParts
         return new LeaderboardParts
         {
             ScoresStored = stored,
-            ListResized = resized,
+            ListResized = body[resized],
             ShownScores = shownScores,
             FetchedScores = (IField)body[stored].Operand,
             ShownPp = FindShownPp(songSelect.SongSelect, scoreType),

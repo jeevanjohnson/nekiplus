@@ -30,12 +30,11 @@ public static class LeaderboardNotePatch
         NekiSetting rankingFriends)
     {
         IList<Instruction> refresh = songSelect.Refresh.Body.Instructions;
-        Instruction resized = refresh[leaderboard.ListResized];
         Instruction emptied = FindEmptied(refresh, leaderboard);
         MethodDef underRows = AddUnderRows(module, runtime, songSelect, leaderboard, fetch, rankingByPp, rankingFriends);
         MethodDef whenEmpty = AddWhenEmpty(module, runtime, songSelect, leaderboard, row, fetch, rankingFriends);
 
-        RankingDropdownPatch.InsertAfter(refresh, resized, CallOnThis(underRows));
+        RankingDropdownPatch.InsertAfter(refresh, leaderboard.ListResized, CallOnThis(underRows));
         RankingDropdownPatch.InsertAfter(refresh, emptied, CallOnThis(whenEmpty));
     }
 
