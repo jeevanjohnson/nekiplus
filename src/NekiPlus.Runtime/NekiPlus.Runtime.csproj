@@ -9,6 +9,12 @@
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
     <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.Windows.Forms" />
+    <EmbeddedResource Include="..\NekiPlus\Fonts\Quicksand.ttf" LogicalName="Quicksand.ttf" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' != 'net48'">
+    <Compile Remove="Rendering\Ui\**" />
   </ItemGroup>
 
 </Project>

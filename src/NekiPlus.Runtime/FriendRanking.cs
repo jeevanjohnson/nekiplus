@@ -22,15 +22,52 @@ namespace NekiPlus.Runtime
         private readonly Action<Action> runInBackground;
         private readonly RequestPacer pacer;
         private readonly Action<TimeSpan> sleep;
-        private readonly object gate = new object();
-        private readonly Dictionary<string, List<string>> answers = new Dictionary<string, List<string>>();
+        private readonly object gate;
+        private readonly Dictionary<string, List<string>> answers;
         private FriendJob? current;
 
         public FriendRanking(Action<Action> runInBackground, RequestPacer pacer, Action<TimeSpan> sleep)
+            : this(runInBackground, pacer, sleep, new object(), new Dictionary<string, List<string>>())
         {
+        }
+
+        private FriendRanking(
+            Action<Action> runInBackground,
+            RequestPacer pacer,
+            Action<TimeSpan> sleep,
+            object gate,
+            Dictionary<string, List<string>> answers)
+        {
+            this.gate = gate;
+            this.answers = answers;
             this.runInBackground = runInBackground;
             this.pacer = pacer;
             this.sleep = sleep;
+        }
+
+        public bool IsAsking
+        {
+            get
+            {
+                lock (gate)
+                {
+                    return current != null && !current.Progress.Done;
+                }
+            }
+        }
+
+        // Asks its own question, but shares the answers and the request budget.
+        public FriendRanking Twin()
+        {
+            return new FriendRanking(runInBackground, pacer, sleep, gate, answers);
+        }
+
+        public void Forget()
+        {
+            lock (gate)
+            {
+                current = null;
+            }
         }
 
         public static void AskShared(

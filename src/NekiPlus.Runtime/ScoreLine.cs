@@ -6,6 +6,7 @@ namespace NekiPlus.Runtime
     public sealed class ScoreLine
     {
         private const int IdField = 0;
+        private const int PlayerField = 1;
         private const int ScoreField = 2;
         private const int ModsField = 11;
         private const int RankField = 13;
@@ -18,6 +19,8 @@ namespace NekiPlus.Runtime
         }
 
         public long Id => Number(IdField);
+
+        public string Player => fields.Length > PlayerField ? fields[PlayerField] : string.Empty;
 
         public long Score => Number(ScoreField);
 

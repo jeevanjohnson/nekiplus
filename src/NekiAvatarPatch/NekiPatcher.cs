@@ -1,5 +1,6 @@
 using dnlib.DotNet;
 using dnlib.DotNet.Writer;
+using NekiAvatarPatch.Rendering;
 
 namespace NekiAvatarPatch;
 
@@ -15,6 +16,7 @@ public static class NekiPatcher
         ModuleDefMD runtime = GameRuntime.Load();
         LaunchNoticePatch.Apply(module, runtime);
         RankingsPatch.Apply(module, runtime);
+        RenderPatch.Apply(module, runtime);
 
         ModuleWriterOptions options = new ModuleWriterOptions(module);
         options.MetadataOptions.Flags |= MetadataFlags.PreserveAll;

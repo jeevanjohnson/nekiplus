@@ -1,0 +1,260 @@
+using System;
+using System.Drawing;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using NekiPlus.Runtime.Rendering.Client;
+using NekiPlus.Runtime.Rendering.Gl;
+
+namespace NekiPlus.Runtime.Rendering.Ui
+{
+    public sealed class Overlay
+    {
+        private readonly GameControls game;
+        private readonly RenderQueue queue;
+        private readonly Badge badge;
+        private readonly OptionsPart options;
+        private readonly DialogFit dialogFit;
+        private Task<RenderTools>? tools;
+        private Stage? stage;
+        private IPage? page;
+        private ScoreMap? wanted;
+        private ReplayFetch? fetch;
+        private PointF mouse;
+        private bool stoppedMusic;
+        private bool exits;
+
+        public Overlay(GameControls game)
+        {
+            this.game = game;
+            queue = new RenderQueue(game.Files, game.Settings);
+            badge = new Badge(queue, OpenQueue);
+            options = new OptionsPart(game, queue, OpenQueue);
+            dialogFit = new DialogFit(game.Members);
+        }
+
+        public bool IsOpen => page != null;
+
+        public bool HoldsMouse => IsOpen || badge.IsOver(mouse);
+
+        public bool ShowsRenderScreen => page is RenderScreen;
+
+        public OptionsPart Options => options;
+
+        public void Draw()
+        {
+            bool isPlaying = game.IsInGameplay;
+            queue.Update(isPlaying);
+            FolderPicker.Update();
+            options.Update();
+            dialogFit.Update();
+            FinishFetch();
+            if (isPlaying)
+            {
+                Close();
+            }
+            if (ShowsRenderScreen && game.PlaysMusic)
+            {
+                stoppedMusic = true;
+                game.PauseMusic();
+            }
+            MoveMouse();
+            badge.IsAtBottomLeft = game.ShowsMainMenu;
+            badge.Update();
+            bool showsBadge = !isPlaying && page == null && wanted == null
+                && badge.IsWanted;
+            if (!showsBadge)
+            {
+                badge.Hide(forgetsNews: page != null);
+            }
+            if (showsBadge || page != null || wanted != null)
+            {
+                DrawOver(showsBadge);
+            }
+        }
+
+        public void OpenScore(object score)
+        {
+            ScoreMap? map = game.ReadScore(score);
+            if (map == null)
+            {
+                return;
+            }
+            bool failed = tools?.Status == TaskStatus.RanToCompletion
+                && tools.Result.Ffmpeg == null;
+            if (tools == null || failed)
+            {
+                string folder = game.Files.Folder;
+                tools = Task.Run(() => RenderTools.Find(folder));
+            }
+            Close();
+            wanted = map;
+        }
+
+        public bool MouseDown()
+        {
+            if (page != null)
+            {
+                page.MouseDown(mouse);
+                return true;
+            }
+            if (badge.IsOver(mouse))
+            {
+                badge.MouseDown(mouse);
+                return true;
+            }
+            return false;
+        }
+
+        public void MouseUp()
+        {
+            page?.MouseUp();
+        }
+
+        public bool Wheel(int clicks, bool withControl)
+        {
+            page?.Wheel(mouse, clicks, withControl);
+            return IsOpen;
+        }
+
+        public bool KeyDown(Keys key)
+        {
+            if (page == null)
+            {
+                return false;
+            }
+            page.KeyDown(key);
+            return true;
+        }
+
+        public bool AsksBeforeExit()
+        {
+            if (exits || queue.Left == 0)
+            {
+                return false;
+            }
+            Close();
+            ExitQuestion.Ask(game, queue, OpenQueue,
+                finishLater: () => Exit(queue.Stop),
+                cancel: () => Exit(queue.CancelAll));
+            return true;
+        }
+
+        public void AddResultsButton(
+            object layer, object score, bool canWatch)
+        {
+            if (game.Settings.HasResultsButton && canWatch)
+            {
+                game.AddResultsButton(layer, "Render video",
+                    GameTheme.Pink, () => OpenOrFetch(score));
+            }
+        }
+
+        public void OpenOrFetch(object score)
+        {
+            if (game.HasReplay(score) || game.HasReplayData(score))
+            {
+                OpenScore(score);
+                return;
+            }
+            if (fetch?.Score != score)
+            {
+                game.Notify("Downloading the replay...");
+                fetch = new ReplayFetch(game, score);
+                fetch.Start();
+            }
+        }
+
+        private void FinishFetch()
+        {
+            if (fetch?.IsLeftBehind == true)
+            {
+                fetch = null;
+            }
+            if (fetch?.HasAnswer != true)
+            {
+                return;
+            }
+            object score = fetch.Score;
+            fetch = null;
+            if (game.HasReplayData(score))
+            {
+                OpenScore(score);
+                return;
+            }
+            game.Notify("This replay can't be downloaded.");
+        }
+
+        private void Exit(Action endRenders)
+        {
+            exits = true;
+            endRenders();
+            game.Exit();
+        }
+
+        private void OpenQueue()
+        {
+            Close();
+            page = new QueueWindow(queue, game.Settings, Close);
+        }
+
+        private RenderScreen RenderPage(ScoreMap score, Size size)
+        {
+            LookShelf shelf = StartingChoices.Shelf(
+                game.Settings, game.Files, score.Replay.Mode,
+                game.Scoreboard(score.Replay));
+            return new RenderScreen(game.Files, game.Settings, queue,
+                tools!, score, StartingChoices.From(game.Settings,
+                    StartingChoices.SaveFolder(game), shelf.Game),
+                shelf, size, Close);
+        }
+
+        private void Close()
+        {
+            page?.Closed();
+            page = null;
+            wanted = null;
+            if (stoppedMusic)
+            {
+                stoppedMusic = false;
+                game.PlayMusic();
+            }
+        }
+
+        private void MoveMouse()
+        {
+            PointF now = game.Cursor;
+            if (now == mouse)
+            {
+                return;
+            }
+            mouse = now;
+            if (page != null)
+            {
+                page.MouseMove(mouse);
+            }
+            else if (badge.IsShown)
+            {
+                badge.MouseMove(mouse);
+            }
+        }
+
+        private void DrawOver(bool showsBadge)
+        {
+            using GlState state = new GlState();
+            stage ??= new Stage();
+            if (wanted != null)
+            {
+                page = RenderPage(wanted, state.Size);
+                wanted = null;
+            }
+            stage.Draw(state.Size, current =>
+            {
+                if (showsBadge)
+                {
+                    badge.Draw(current);
+                }
+                page?.Draw(current);
+            });
+        }
+    }
+}

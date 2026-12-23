@@ -38,7 +38,6 @@ public sealed class OnlineFetchParts
         MethodDef fetch = FindFetch(module);
         IList<Instruction> body = fetch.Body.Instructions;
         Instruction modsStored = StoreOf(body, "mods");
-        Instruction beatmapIdStored = StoreOf(body, "beatmapId");
         TypeDef apiClient = FindApiClient(module);
         IField usernameSetting = FindUsernameSetting(module);
 
@@ -48,11 +47,11 @@ public sealed class OnlineFetchParts
             Closure = body[1].GetLocal(fetch.Body.Variables)
                 ?? throw new PatchException("The online fetch has an unknown shape."),
             AfterModsStored = body[body.IndexOf(modsStored) + 1],
-            BeatmapIdOfQuestion = (IField)beatmapIdStored.Operand,
+            BeatmapIdOfQuestion = (IField)StoreOf(body, "beatmapId").Operand,
             ModeOfQuestion = (IField)StoreOf(body, "mode").Operand,
             ModsOfQuestion = (IField)modsStored.Operand,
             DoneOfQuestion = (IField)StoreOf(body, "done").Operand,
-            BeatmapIdOfMap = (IField)body[body.IndexOf(beatmapIdStored) - 1].Operand,
+            BeatmapIdOfMap = FindBeatmapId(fetch),
             ApiClient = apiClient,
             ApiGet = FindApiGet(apiClient),
             ReadAnswer = FindReadAnswer(fetch.DeclaringType),
@@ -66,7 +65,7 @@ public sealed class OnlineFetchParts
         };
     }
 
-    private static MethodDef FindFetch(ModuleDefMD module)
+    public static MethodDef FindFetch(ModuleDefMD module)
     {
         IEnumerable<MethodDef> candidates = ModuleSearch.MethodsWithBodies(module)
             .Where(method => method.IsStatic && method.MethodSig.Params.Count == 4)
@@ -75,6 +74,13 @@ public sealed class OnlineFetchParts
                 instruction.OpCode == OpCodes.Ldstr
                 && ((string)instruction.Operand).StartsWith(FetchNotice, StringComparison.Ordinal)));
         return ModuleSearch.Single(candidates, "online ranking fetch");
+    }
+
+    // The map's online id is read right before the fetch keeps it.
+    public static IField FindBeatmapId(MethodDef fetch)
+    {
+        IList<Instruction> body = fetch.Body.Instructions;
+        return (IField)body[body.IndexOf(StoreOf(body, "beatmapId")) - 1].Operand;
     }
 
     // The fetch keeps what it asks for in a closure whose field names the compiler left readable.

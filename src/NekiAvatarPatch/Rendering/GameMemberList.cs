@@ -1,0 +1,143 @@
+using System.Text;
+using dnlib.DotNet;
+
+namespace NekiAvatarPatch.Rendering;
+
+public static class GameMemberList
+{
+    private const string ResourceName = "NekiPlus.members.txt";
+
+    public static void Embed(
+        ModuleDefMD module, RenderParts parts, ClientParts client,
+        OptionsParts options, ResultsParts results, DialogParts dialogs, BoardParts board)
+    {
+        IEnumerable<string> lines = Of(parts).Concat(Of(client)).Concat(Of(options)).Concat(Of(results))
+            .Concat(Of(dialogs))
+            .Concat(Of(board))
+            .Select(member => $"{member.Key}={member.Value.MDToken.Raw:X8}");
+        byte[] text = Encoding.UTF8.GetBytes(string.Join("\n", lines));
+        module.Resources.Add(new EmbeddedResource(
+            ResourceName, text, ManifestResourceAttributes.Private));
+    }
+
+    private static Dictionary<string, IMDTokenProvider> Of(RenderParts parts)
+    {
+        Dictionary<string, IMDTokenProvider> members = new Dictionary<string, IMDTokenProvider>
+        {
+            ["baseFramebuffer"] = parts.BaseFramebuffer,
+            ["mode"] = parts.Mode,
+            ["screen"] = parts.Screen,
+            ["player"] = parts.Player,
+            ["playerScore"] = parts.PlayerScore,
+            ["audioTime"] = parts.AudioTime,
+            ["currentTrack"] = parts.CurrentTrack,
+            ["expectsSpeakerDelay"] = parts.ExpectsSpeakerDelay,
+            ["trackChannel"] = parts.TrackChannel,
+            ["trackRate"] = parts.TrackRate,
+            ["trackLength"] = parts.TrackLength,
+            ["watchReplay"] = parts.WatchReplay,
+            ["seekReplay"] = parts.SeekReplay,
+            ["pauseReplay"] = parts.PauseReplay,
+            ["judgements"] = parts.Judgements,
+            ["dim"] = parts.Dim,
+            ["countsPp"] = parts.PpCounter.FindMethod("get_IsSupported"),
+            ["ppIsReady"] = parts.PpCounter.FindMethod("get_IsReady"),
+        };
+        string[] counts = { "hit300", "hit100", "hit50", "geki", "katu", "miss" };
+        for (int index = 0; index < counts.Length; index++)
+        {
+            members[counts[index]] = parts.HitCounts[index];
+        }
+        return members;
+    }
+
+    private static Dictionary<string, IMDTokenProvider> Of(ClientParts client)
+    {
+        return new Dictionary<string, IMDTokenProvider>
+        {
+            ["settings"] = client.Settings,
+            ["currentMap"] = client.CurrentMap,
+            ["mapPath"] = client.MapPath,
+            ["scoreReplay"] = client.ScoreReplay,
+            ["scoreHasReplay"] = client.ScoreHasReplay,
+            ["dialog"] = client.Dialog,
+            ["dialogButton"] = client.DialogButton,
+            ["openDialog"] = client.OpenDialog,
+            ["colour"] = client.Colour,
+            ["setMode"] = client.SetMode,
+            ["dataFile"] = client.DataFile,
+            ["cursorPlace"] = client.CursorPlace,
+        };
+    }
+
+    private static Dictionary<string, IMDTokenProvider> Of(ResultsParts results)
+    {
+        return new Dictionary<string, IMDTokenProvider>
+        {
+            ["skinButton"] = results.SkinButton,
+            ["whenDownloaded"] = results.WhenDownloaded,
+            ["download"] = results.Download,
+            ["replayData"] = results.ReplayData,
+            ["writeReplay"] = results.WriteReplay,
+            ["notice"] = results.Notice,
+        };
+    }
+
+    private static Dictionary<string, IMDTokenProvider> Of(DialogParts dialogs)
+    {
+        return new Dictionary<string, IMDTokenProvider>
+        {
+            ["shownDialog"] = dialogs.Shown,
+            ["dialogLayer"] = dialogs.Layer,
+            ["layerSprites"] = dialogs.LayerSprites,
+            ["layerHasArea"] = dialogs.LayerHasArea,
+            ["layerCentres"] = dialogs.LayerCentres,
+            ["spritePlace"] = dialogs.SpritePlace,
+            ["spriteStart"] = dialogs.SpriteStart,
+            ["spriteAnchor"] = dialogs.SpriteAnchor,
+            ["spriteMoves"] = dialogs.SpriteMoves,
+            ["textBox"] = dialogs.TextBox,
+            ["textChanged"] = dialogs.TextChanged,
+            ["moveKind"] = dialogs.MoveKind,
+            ["moveFrom"] = dialogs.MoveFrom,
+            ["moveTo"] = dialogs.MoveTo,
+        };
+    }
+
+    private static Dictionary<string, IMDTokenProvider> Of(BoardParts board)
+    {
+        return new Dictionary<string, IMDTokenProvider>
+        {
+            ["mapScores"] = board.Scores,
+            ["mapBest"] = board.Best,
+            ["mapStatus"] = board.Status,
+            ["mapOnlineId"] = board.OnlineId,
+            ["scoreFromLine"] = board.ScoreFromLine,
+            ["onlineScores"] = board.OnlineScores,
+        };
+    }
+
+    private static Dictionary<string, IMDTokenProvider> Of(OptionsParts options)
+    {
+        return new Dictionary<string, IMDTokenProvider>
+        {
+            ["optionsButton"] = options.Button,
+            ["optionsCheckbox"] = options.Checkbox,
+            ["optionsLabel"] = options.Label,
+            ["optionsDropdown"] = options.Dropdown,
+            ["optionsRow"] = options.Row,
+            ["optionsTextBox"] = options.TextBox,
+            ["optionsSection"] = options.Section,
+            ["optionsItem"] = options.Item,
+            ["optionsSize"] = options.Size,
+            ["optionsSetSize"] = options.SetSize,
+            ["optionsSprites"] = options.Sprites,
+            ["addSprite"] = options.AddSprite,
+            ["sprite"] = options.Sprite,
+            ["whitePixel"] = options.WhitePixel,
+            ["spriteScale"] = options.SpriteScale,
+            ["spriteStretch"] = options.SpriteStretch,
+            ["spriteColour"] = options.SpriteColour,
+        };
+    }
+}

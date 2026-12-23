@@ -33,5 +33,11 @@ namespace NekiPlus.Runtime
         public Action Redraw { get; }
 
         public Dictionary<long, double> PpById { get; }
+
+        // For answers that do not belong on song select's leaderboard.
+        public NekiCalls WithoutRedraw()
+        {
+            return new NekiCalls(Get, Read, ModNames, OnGameThread, () => { }, PpById);
+        }
     }
 }

@@ -58,6 +58,29 @@ public sealed class NekiSetting
         return new NekiSetting(field, FindRead(settingType), FindWrite(settingType));
     }
 
+    public static void AddText(ModuleDefMD module, string key, string startsAs)
+    {
+        MethodDef setup = ModuleSearch.Single(
+            ModuleSearch.MethodsWithBodies(module).Where(method => ModuleSearch.LoadsString(method, NeighbourKey)),
+            "settings setup");
+        MethodDef makeSetting = ModuleSearch.Single(
+            setup.DeclaringType.Methods.Where(method => method.IsStatic
+                && method.MethodSig.Params.Count == 2
+                && method.MethodSig.Params.All(parameter => parameter.ElementType == ElementType.String)
+                && method.ReturnType is GenericInstSig),
+            "text setting maker");
+        IList<Instruction> body = setup.Body.Instructions;
+        Instruction neighbour = body.First(instruction =>
+            instruction.OpCode == OpCodes.Ldstr && (string)instruction.Operand == NeighbourKey);
+        RankingDropdownPatch.InsertBefore(body, neighbour, new[]
+        {
+            Instruction.Create(OpCodes.Ldstr, key),
+            Instruction.Create(OpCodes.Ldstr, startsAs),
+            Instruction.Create(OpCodes.Call, makeSetting),
+            Instruction.Create(OpCodes.Pop),
+        });
+    }
+
     private static IMethod FindRead(TypeDef settingType)
     {
         IEnumerable<MethodDef> candidates = settingType.Methods
