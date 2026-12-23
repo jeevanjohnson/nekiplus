@@ -28,3 +28,13 @@ requires the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotn
 1. download `nekiplus.exe` from the [latest release](https://github.com/jeevanjohnson/nekiplus/releases/latest) and put it in its own folder.
 2. launch the patcher. if your neki.exe isn't found, click the pencil to pick it, then click "launch".
 3. enjoy the features!
+
+## community
+
+join the [discord server](https://discord.gg/KcgTtV25En) for:
+
+- help with troubleshooting or any errors that pop up
+- suggestions for new features
+- hanging out with other people who play neki
+
+you can also contact me directly through there!
