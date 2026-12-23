@@ -6,16 +6,15 @@ namespace NekiAvatarPatch;
 public static class PpOrderPatch
 {
     public static Instruction Apply(
+        Weaver weaver,
         RuntimeCalls runtime,
         SongSelectParts songSelect,
         LeaderboardParts leaderboard,
         NekiSetting setting,
         FieldDef ppByScoreId)
     {
-        IList<Instruction> refresh = songSelect.Refresh.Body.Instructions;
-        Instruction stored = refresh[leaderboard.ScoresStored];
         List<Instruction> arrange = Arrange(runtime, songSelect, leaderboard, setting, ppByScoreId);
-        RankingDropdownPatch.InsertAfter(refresh, stored, arrange);
+        weaver.Into(songSelect.Refresh).After(leaderboard.ScoresStored, Jumps.SkipNewCode, arrange);
         return arrange[arrange.Count - 1];
     }
 
@@ -27,7 +26,7 @@ public static class PpOrderPatch
         NekiSetting setting,
         FieldDef ppByScoreId)
     {
-        IMethod arrange = RuntimeCalls.ForType(runtime.PpOrderArrange, leaderboard.ScoreType);
+        IMethod arrange = RuntimeCalls.ForType(runtime.PpOrderArrange, leaderboard.ScoreType.ToTypeSig());
         List<Instruction> instructions = new List<Instruction>
         {
             Instruction.Create(OpCodes.Ldarg_0),

@@ -112,7 +112,7 @@ public sealed class ClientParts
             CursorPlace = mouseInWindow.Body.Instructions
                 .Select(instruction => instruction.Operand)
                 .OfType<MethodDef>()
-                .Single(method => method.DeclaringType == mouseInWindow.DeclaringType),
+                .Only(method => method.DeclaringType == mouseInWindow.DeclaringType),
             KeyReader = ModuleSearch.Single(
                 ModuleSearch.MethodsWithBodies(module)
                     .Where(method => RenderParts.Calls(method, null, "GetKeyboardState")),

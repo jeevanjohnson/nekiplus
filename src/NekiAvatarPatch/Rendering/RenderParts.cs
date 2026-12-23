@@ -81,7 +81,7 @@ public sealed class RenderParts
                 && Calls(method, null, "GetElapsedMilliseconds")),
             "frame clock");
         MethodDef limit = CalledIn(endOfFrame)
-            .First(method => method.DeclaringType == game
+            .Only(method => method.DeclaringType == game
                 && method.ReturnType.ElementType == ElementType.R8
                 && method.Parameters.Count == 0);
 
@@ -118,11 +118,11 @@ public sealed class RenderParts
                     && method.ReturnType.ElementType == ElementType.Boolean
                     && Calls(method, null, "IsPlaying")),
                 "track toggle"),
-            TrackChannel = CalledIn(track.Methods.Single(method => method.Name == "GetPosition"))
-                .First(method => method.MethodSig.HasThis
+            TrackChannel = CalledIn(track.Methods.Only(method => method.Name == "GetPosition"))
+                .FirstMatch(method => method.MethodSig.HasThis
                     && method.ReturnType.ElementType == ElementType.I4),
             DrawsLess = CalledIn(draw)
-                .First(method => method.DeclaringType == game
+                .Only(method => method.DeclaringType == game
                     && method.IsStatic
                     && method.MethodSig.Params.Count == 0
                     && method.ReturnType.ElementType == ElementType.Boolean),
@@ -156,8 +156,8 @@ public sealed class RenderParts
                     && method.MethodSig.Params[0].FullName == "System.Action"
                     && method.ReturnType.ElementType == ElementType.Void),
                 "audio action runner"),
-            PlayChannel = channels.Methods.Single(method => method.Name == "Play"),
-            PauseChannel = channels.Methods.Single(method => method.Name == "Pause"),
+            PlayChannel = channels.Methods.Only(method => method.Name == "Play"),
+            PauseChannel = channels.Methods.Only(method => method.Name == "Pause"),
             StopChannel = ModuleSearch.Single(
                 WithBodies(channels).Where(method => Calls(method, null, "BASS_ChannelStop")),
                 "channel stop"),
@@ -190,7 +190,7 @@ public sealed class RenderParts
             Popups = FindPopups(module),
             VolumeDialsDraw = Single(module, method =>
                     ModuleSearch.LoadsString(method, VolumeAnchor), "volume dials")
-                .DeclaringType.Methods.Single(method => method.Name == "Draw"),
+                .DeclaringType.Methods.Only(method => method.Name == "Draw"),
             Mode = mode,
             Screen = ModuleSearch.Single(
                 game.Fields.Where(field => field.IsStatic
@@ -245,9 +245,9 @@ public sealed class RenderParts
 
     private static FieldDef FieldReadBy(TypeDef type, string getter)
     {
-        MethodDef method = type.Methods.Single(candidate => candidate.Name == getter);
+        MethodDef method = type.Methods.Only(candidate => candidate.Name == getter);
         return (FieldDef)method.Body.Instructions
-            .First(instruction => instruction.OpCode == OpCodes.Ldfld).Operand;
+            .Only(instruction => instruction.OpCode == OpCodes.Ldfld).Operand;
     }
 
     private static FieldDef FindSpeakerDelayFlag(ModuleDefMD module)
@@ -267,7 +267,7 @@ public sealed class RenderParts
         return trackSetup.Body.Instructions
             .Where(instruction => instruction.OpCode == OpCodes.Stfld)
             .Select(instruction => ((IField)instruction.Operand).ResolveFieldDefThrow())
-            .Single(field => field.DeclaringType != trackSetup.DeclaringType
+            .Only(field => field.DeclaringType != trackSetup.DeclaringType
                 && field.FieldType.ElementType == ElementType.R8);
     }
 
@@ -278,15 +278,15 @@ public sealed class RenderParts
         return end.Body.Instructions
             .Where(instruction => instruction.OpCode == OpCodes.Stsfld)
             .Select(instruction => (FieldDef)instruction.Operand)
-            .First(field => field.FieldType.ElementType == ElementType.I4);
+            .Only(field => field.FieldType.ElementType == ElementType.I4);
     }
 
     private static IReadOnlyList<MethodDef> FindReplayOverlayDraws(ModuleDefMD module)
     {
         TypeDef overlay = Single(module, method =>
             ModuleSearch.LoadsString(method, ReplayBanner), "replay overlay").DeclaringType;
-        MethodDef draw = overlay.Methods.Single(method => method.Name == "Draw");
-        MethodDef drawLayer = CalledIn(draw).First();
+        MethodDef draw = overlay.Methods.Only(method => method.Name == "Draw");
+        MethodDef drawLayer = ModuleSearch.FirstOf(CalledIn(draw), "replay overlay layer");
         List<MethodDef> draws = WithBodies(overlay)
             .Where(method => CalledIn(method).Contains(drawLayer))
             .ToList();
@@ -299,19 +299,19 @@ public sealed class RenderParts
     private static MethodDef FindKeysDraw(TypeDef player)
     {
         IList<Instruction> body = WithBodies(player)
-            .First(method => ModuleSearch.LoadsString(method, KeysPart))
+            .FirstMatch(method => ModuleSearch.LoadsString(method, KeysPart))
             .Body.Instructions;
         Instruction create = body
             .TakeWhile(instruction => instruction.Operand as string != KeysPart)
             .Last(instruction => instruction.OpCode == OpCodes.Newobj);
         return ((IMethod)create.Operand).ResolveMethodDefThrow()
-            .DeclaringType.Methods.Single(method => method.Name == "Draw");
+            .DeclaringType.Methods.Only(method => method.Name == "Draw");
     }
 
     // The hint "Hit <Tab> to toggle scoreboard!" is the only text the new board is given.
     private static MethodDef FindScoreboardHint(MethodDef build)
     {
-        TypeDef board = CalledIn(build).First(method => method.Name == "SortAndLayout").DeclaringType;
+        TypeDef board = CalledIn(build).Only(method => method.Name == "SortAndLayout").DeclaringType;
         return ModuleSearch.Single(
             CalledIn(build).Distinct().Where(method => method.DeclaringType == board
                 && method.MethodSig.Params.Count == 1
@@ -339,10 +339,8 @@ public sealed class RenderParts
                 && method.MethodSig.Params[0].IsValueType
                 && method.Body.Instructions.Any(instruction => LoadsFrom(instruction, audio))),
             "clock picker");
-        FieldDef audioTime = clockPicker.Body.Instructions
-            .Where(instruction => LoadsFrom(instruction, audio))
-            .Select(instruction => (FieldDef)instruction.Operand)
-            .First();
+        FieldDef audioTime = (FieldDef)clockPicker.Body.Instructions
+            .Only(instruction => LoadsFrom(instruction, audio)).Operand;
 
         MethodDef lastMode = ModuleSearch.Single(
             WithBodies(game).Where(method => method.IsStatic
@@ -396,7 +394,7 @@ public sealed class RenderParts
             && ModuleSearch.LoadsString(method, "ShowInterface"), "dim setting").Body.Instructions;
         object setting = setup
             .SkipWhile(instruction => instruction.Operand as string != DimSetting)
-            .First(instruction => instruction.OpCode == OpCodes.Stsfld)
+            .FirstMatch(instruction => instruction.OpCode == OpCodes.Stsfld)
             .Operand;
         IEnumerable<FieldDef> copies = module.GetTypes()
             .Select(type => type.FindStaticConstructor())

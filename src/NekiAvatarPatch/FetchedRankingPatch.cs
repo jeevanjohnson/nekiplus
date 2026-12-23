@@ -9,6 +9,7 @@ namespace NekiAvatarPatch;
 public static class FetchedRankingPatch
 {
     public static void Apply(
+        Weaver weaver,
         RuntimeCalls runtime,
         SongSelectParts songSelect,
         LeaderboardParts leaderboard,
@@ -18,10 +19,11 @@ public static class FetchedRankingPatch
     {
         TypeDef map = leaderboard.CurrentMap.MethodSig.RetType.ToTypeDefOrRef().ResolveTypeDefThrow();
         IList<Instruction> refresh = songSelect.Refresh.Body.Instructions;
+        WovenMethod refreshCode = weaver.Into(songSelect.Refresh);
         Instruction compared = FindComparedRanking(refresh, songSelect, map);
-        IField fetchedRanking = (IField)refresh[refresh.IndexOf(compared) - 2].Operand;
+        IField fetchedRanking = (IField)refreshCode.Previous(refreshCode.Previous(compared)).Operand;
 
-        RankingDropdownPatch.InsertAfter(refresh, compared, Tag(runtime, helpers, rankingByPp, rankingFriends));
+        refreshCode.After(compared, Jumps.SkipNewCode, Tag(runtime, helpers, rankingByPp, rankingFriends));
         foreach (MethodDef method in map.Methods.Where(method => method.HasBody))
         {
             IList<Instruction> body = method.Body.Instructions;
@@ -31,7 +33,8 @@ public static class FetchedRankingPatch
                 .ToList();
             foreach (Instruction store in stores)
             {
-                RankingDropdownPatch.InsertBefore(body, store, Tag(runtime, helpers, rankingByPp, rankingFriends));
+                weaver.Into(method).Before(
+                    store, Jumps.SkipNewCode, Tag(runtime, helpers, rankingByPp, rankingFriends));
             }
         }
     }

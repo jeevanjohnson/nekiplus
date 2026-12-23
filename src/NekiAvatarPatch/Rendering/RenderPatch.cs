@@ -5,51 +5,34 @@ namespace NekiAvatarPatch.Rendering;
 
 public static class RenderPatch
 {
-    public static void Apply(ModuleDefMD module, ModuleDefMD runtime)
+    public static void Apply(Weaver weaver)
     {
+        ModuleDefMD module = weaver.Module;
         RenderParts parts = RenderParts.Find(module);
-        RenderHooks hooks = new RenderHooks(module, runtime);
+        RenderHooks hooks = new RenderHooks(weaver);
 
         StepTheClock(parts, hooks);
         FollowTheClockWithTheSong(parts, hooks);
         CatchSounds(parts, hooks);
-        KeepToItself(module, parts, hooks);
-        CatchFrames(parts, hooks);
+        KeepToItself(parts, hooks);
+        CatchFrames(weaver, parts, hooks);
         ClientParts client = ClientParts.Find(module, parts);
         OptionsParts options = OptionsParts.Find(module, client.Colour);
         ResultsParts results = ResultsParts.Find(module, client.Score);
         DialogParts dialogs = DialogParts.Find(module, parts.Game, client.Dialog, options.Sprite);
-        ClientPatch.Apply(module, parts, client, results, hooks);
+        ClientPatch.Apply(weaver, parts, client, results, hooks);
         hooks.When("get_HidesMods", results.Mods);
         BoardParts board = BoardParts.Find(module, parts, client);
         hooks.RunFirst(board.Load, "ScoreboardFill", "Fill",
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldfld, board.Map));
         GameMemberList.Embed(module, parts, client, options, results, dialogs, board);
-
-        foreach (TypeDef type in new[]
-        {
-            parts.Game, parts.Track, parts.AudioSetupMethod.DeclaringType,
-            parts.PlayChannel.DeclaringType, parts.IpcStart.DeclaringType,
-            parts.LauncherWanted.DeclaringType, parts.FindsTwin.DeclaringType,
-            parts.ReplayOverlayDraws[0].DeclaringType,
-            parts.ScoreboardBuild.DeclaringType, parts.ScoreboardHint.DeclaringType,
-            parts.Popups[0].DeclaringType, parts.VolumeDialsDraw.DeclaringType,
-            parts.KeysDraw.DeclaringType,
-            client.MouseInWindow.DeclaringType, client.KeyReader.DeclaringType,
-            client.ScoreDialog.DeclaringType, client.ImportFiles.DeclaringType,
-            client.Settings.DeclaringType, results.Buttons.DeclaringType,
-        })
-        {
-            RankingsPatch.FixBranchSizes(type);
-        }
     }
 
     private static void StepTheClock(RenderParts parts, RenderHooks hooks)
     {
-        IList<Instruction> body = parts.EndOfFrame.Body.Instructions;
-        hooks.PassResultThrough(body, "GetElapsedMilliseconds", "RenderClock", "Tick");
-        hooks.PassResultThrough(body, parts.FrameLimit.Name, "RenderClock", "FrameLimit");
+        hooks.PassResultThrough(parts.EndOfFrame, "GetElapsedMilliseconds", "RenderClock", "Tick");
+        hooks.PassResultThrough(parts.EndOfFrame, parts.FrameLimit.Name, "RenderClock", "FrameLimit");
     }
 
     private static void FollowTheClockWithTheSong(RenderParts parts, RenderHooks hooks)
@@ -75,7 +58,7 @@ public static class RenderPatch
 
     private static MethodDef TrackMethod(RenderParts parts, string name)
     {
-        return parts.Track.Methods.Single(method => method.Name == name);
+        return parts.Track.Methods.Only(method => method.Name == name);
     }
 
     private static void CatchSounds(RenderParts parts, RenderHooks hooks)
@@ -91,16 +74,15 @@ public static class RenderPatch
         hooks.PassFirstArgumentThrough(parts.AudioSetupMethod, "BASS_Init", "RenderMode", "AudioDevice");
     }
 
-    private static void KeepToItself(ModuleDefMD module, RenderParts parts, RenderHooks hooks)
+    private static void KeepToItself(RenderParts parts, RenderHooks hooks)
     {
         hooks.Skip(parts.IpcStart, Instruction.Create(OpCodes.Ldc_I4_1));
         hooks.Skip(parts.LauncherWanted, Instruction.Create(OpCodes.Ldc_I4_0));
         hooks.Skip(parts.Splash);
         hooks.Skip(parts.ComesForward);
         hooks.Skip(parts.FindsTwin, Instruction.Create(OpCodes.Ldc_I4_0));
-        hooks.HideWindow(module, parts.Window);
-        hooks.PassResultThrough(
-            parts.MouseReader.Body.Instructions, "get_Position", "RenderMode", "MousePosition");
+        hooks.HideWindow(parts.Window);
+        hooks.PassResultThrough(parts.MouseReader, "get_Position", "RenderMode", "MousePosition");
         IEnumerable<MethodDef> notices = parts.ReplayOverlayDraws
             .Concat(parts.Popups)
             .Append(parts.ScoreboardHint)
@@ -115,41 +97,39 @@ public static class RenderPatch
         hooks.When("get_StaysInPlay", parts.EndsPlay);
     }
 
-    private static void CatchFrames(RenderParts parts, RenderHooks hooks)
+    private static void CatchFrames(Weaver weaver, RenderParts parts, RenderHooks hooks)
     {
-        IList<Instruction> body = parts.Draw.Body.Instructions;
-        Instruction present = body.Single(instruction =>
+        WovenMethod draw = weaver.Into(parts.Draw);
+        Instruction present = draw.Place("frame present call", instruction =>
             instruction.Operand is IMethod called && called.Name == "PresentFrame");
-        Instruction window = body[body.IndexOf(present) - 1];
-        Instruction self = body[body.IndexOf(present) - 2];
+        Instruction window = draw.Previous(present);
+        Instruction self = draw.Previous(window);
         if (self.OpCode != OpCodes.Ldarg_0 || window.OpCode != OpCodes.Call)
         {
             throw new PatchException("The frame present call has an unknown shape.");
         }
-        RankingDropdownPatch.InsertBeforeTarget(body, self, new[]
+        draw.Before(self, Jumps.RunNewCode, new[]
         {
             Instruction.Create(OpCodes.Call, hooks.Method("RenderHost", "FrameDrawn")),
         });
-        RankingDropdownPatch.InsertBeforeTarget(body, FirstInsideTry(parts.Draw), new[]
+        draw.Before(FirstInsideTry(parts.Draw), Jumps.RunNewCode, new[]
         {
             Instruction.Create(OpCodes.Call, hooks.Method("RenderHost", "FrameStarts")),
         });
-        SkipFrames(parts, hooks);
+        SkipFrames(draw, parts, hooks);
         hooks.Skip(parts.DrawsLess, Instruction.Create(OpCodes.Ldc_I4_0));
     }
 
     // The song clock only moves when neki's frame counter does, so a skipped frame still counts.
-    private static void SkipFrames(RenderParts parts, RenderHooks hooks)
+    private static void SkipFrames(WovenMethod draw, RenderParts parts, RenderHooks hooks)
     {
-        IList<Instruction> body = parts.Draw.Body.Instructions;
-        Instruction start = body[0];
         List<Instruction> skip = new List<Instruction>
         {
             Instruction.Create(OpCodes.Call, hooks.Method("RenderHost", "SkipsFrame")),
-            Instruction.Create(OpCodes.Brfalse, start),
+            Instruction.Create(OpCodes.Brfalse, draw.First),
         };
         skip.AddRange(CountFrame(parts.Draw));
-        RankingDropdownPatch.InsertBefore(body, start, skip);
+        draw.AtStart(skip);
     }
 
     private static IEnumerable<Instruction> CountFrame(MethodDef draw)

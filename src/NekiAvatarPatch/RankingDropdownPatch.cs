@@ -29,7 +29,7 @@ public static class RankingDropdownPatch
     };
 
     public static void Apply(
-        ModuleDefMD module,
+        Weaver weaver,
         RuntimeCalls runtime,
         SongSelectParts songSelect,
         LeaderboardParts leaderboard,
@@ -37,91 +37,58 @@ public static class RankingDropdownPatch
         NekiSetting setting,
         NekiSetting friends)
     {
-        MenuParts menus = MenuParts.Add(module, songSelect);
-        MethodDef fillScopes = AddFillScopes(module, runtime, songSelect, menus, setting, friends);
-        MethodDef fillSorts = AddFillSorts(module, runtime, songSelect, menus, setting, friends);
-        MethodDef sync = AddSync(module, runtime, songSelect, leaderboard, fetch, menus, friends, fillScopes, fillSorts);
-        MethodDef sortPicked = AddSortPicked(module, songSelect);
-        MethodDef ppOnlyPick = AddPpOnlyPick(module, runtime, songSelect, setting, friends);
+        MenuParts menus = MenuParts.Add(weaver.Module, songSelect);
+        MethodDef fillScopes = AddFillScopes(weaver, runtime, songSelect, menus, setting, friends);
+        MethodDef fillSorts = AddFillSorts(weaver, runtime, songSelect, menus, setting, friends);
+        MethodDef sync = AddSync(
+            weaver, runtime, songSelect, leaderboard, fetch, menus, friends, fillScopes, fillSorts);
+        MethodDef sortPicked = AddSortPicked(weaver, songSelect);
+        MethodDef ppOnlyPick = AddPpOnlyPick(weaver, runtime, songSelect, setting, friends);
 
-        ReplaceNekiFill(module, songSelect, fillScopes, fillSorts);
-        CreateSortMenu(songSelect, menus, sortPicked);
-        songSelect.Refresh.Body.Instructions.Insert(0, Instruction.Create(OpCodes.Ldarg_0));
-        songSelect.Refresh.Body.Instructions.Insert(1, Instruction.Create(OpCodes.Call, sync));
-        SplitPick(module, runtime, songSelect, setting, friends, ppOnlyPick);
-        CombineReads(runtime, songSelect, menus, ppOnlyPick);
+        ReplaceNekiFill(weaver.Into(songSelect.Setup), songSelect, fillScopes, fillSorts);
+        CreateSortMenu(weaver.Into(songSelect.Setup), songSelect, menus, sortPicked);
+        weaver.Into(songSelect.Refresh).AtStart(new[]
+        {
+            Instruction.Create(OpCodes.Ldarg_0),
+            Instruction.Create(OpCodes.Call, sync),
+        });
+        SplitPick(weaver, runtime, songSelect, setting, friends, ppOnlyPick);
+        CombineReads(weaver, runtime, songSelect, menus, ppOnlyPick);
     }
 
     // neki's one fill of its menu is removed; the setup fills both menus instead.
     private static void ReplaceNekiFill(
-        ModuleDefMD module,
+        WovenMethod setup,
         SongSelectParts songSelect,
         MethodDef fillScopes,
         MethodDef fillSorts)
     {
-        TakeFill(songSelect);
-        IList<Instruction> setupBody = songSelect.Setup.Body.Instructions;
-        int start = songSelect.FillStart;
-        setupBody.Insert(start + 1, Instruction.Create(OpCodes.Ldc_I4_1));
-        setupBody.Insert(start + 2, Instruction.Create(OpCodes.Call, fillScopes));
-        setupBody.Insert(start + 3, Instruction.Create(OpCodes.Ldarg_0));
-        setupBody.Insert(start + 4, Instruction.Create(OpCodes.Ldc_I4_1));
-        setupBody.Insert(start + 5, Instruction.Create(OpCodes.Call, fillSorts));
-    }
-
-    private static void TakeFill(SongSelectParts songSelect)
-    {
-        CilBody setupBody = songSelect.Setup.Body;
-        int first = songSelect.FillStart + 1;
-        List<Instruction> moved = setupBody.Instructions.Skip(first).Take(songSelect.FillEnd - first + 1).ToList();
-        EnsureSelfContained(setupBody, moved.ToHashSet());
-        foreach (Instruction instruction in moved)
+        setup.Remove(songSelect.Fill);
+        setup.After(songSelect.FillStart, Jumps.SkipNewCode, new[]
         {
-            setupBody.Instructions.Remove(instruction);
-        }
-    }
-
-    private static void EnsureSelfContained(CilBody setupBody, HashSet<Instruction> moved)
-    {
-        bool usesLocals = moved.Any(instruction => instruction.Operand is Local || instruction.IsLdloc() || instruction.IsStloc());
-        bool usesArguments = moved.Any(instruction => instruction.IsLdarg() && instruction.GetParameterIndex() != 0);
-        bool jumpsOut = moved.Any(instruction => BranchTargets(instruction).Any(target => !moved.Contains(target)));
-        bool jumpedInto = setupBody.Instructions
-            .Where(instruction => !moved.Contains(instruction))
-            .Any(instruction => BranchTargets(instruction).Any(moved.Contains));
-        bool crossesHandler = setupBody.ExceptionHandlers.Any(handler =>
-            moved.Contains(handler.TryStart) || moved.Contains(handler.TryEnd!)
-            || moved.Contains(handler.HandlerStart) || moved.Contains(handler.HandlerEnd!));
-        if (usesLocals || usesArguments || jumpsOut || jumpedInto || crossesHandler)
-        {
-            throw new PatchException("The ranking dropdown fill no longer has the expected shape.");
-        }
-    }
-
-    private static IEnumerable<Instruction> BranchTargets(Instruction instruction)
-    {
-        return instruction.Operand switch
-        {
-            Instruction target => new[] { target },
-            Instruction[] targets => targets,
-            _ => Array.Empty<Instruction>(),
-        };
+            Instruction.Create(OpCodes.Ldc_I4_1),
+            Instruction.Create(OpCodes.Call, fillScopes),
+            Instruction.Create(OpCodes.Ldarg_0),
+            Instruction.Create(OpCodes.Ldc_I4_1),
+            Instruction.Create(OpCodes.Call, fillSorts),
+        });
     }
 
     // The sort menu is a copy of neki's menu, made right after it; both share neki's place, side by side.
-    private static void CreateSortMenu(SongSelectParts songSelect, MenuParts menus, MethodDef sortPicked)
+    private static void CreateSortMenu(
+        WovenMethod setup, SongSelectParts songSelect, MenuParts menus, MethodDef sortPicked)
     {
         IList<Instruction> setupBody = songSelect.Setup.Body.Instructions;
         List<Instruction> nekiMenu = MenuParts.NekiMenuCreation(setupBody, songSelect.RankingDropdown);
         List<Instruction> copy = nekiMenu.Select(instruction => CopyForSortMenu(instruction, songSelect, menus)).ToList();
         foreach (Instruction instruction in nekiMenu.Where(IsNekiWidth))
         {
-            instruction.Operand = MenuWidth;
+            setup.Rewrite(instruction, OpCodes.Ldc_R4, MenuWidth);
         }
-        InsertAfter(setupBody, nekiMenu[nekiMenu.Count - 1], copy);
+        setup.After(nekiMenu[nekiMenu.Count - 1], Jumps.SkipNewCode, copy);
 
         Instruction registered = menus.PickHandlerRegistered(setupBody, songSelect.OnRankingPicked);
-        InsertAfter(setupBody, registered, new[]
+        setup.After(registered, Jumps.SkipNewCode, new[]
         {
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldfld, menus.SortMenu),
@@ -152,7 +119,7 @@ public static class RankingDropdownPatch
     }
 
     private static MethodDef AddFillScopes(
-        ModuleDefMD module,
+        Weaver weaver,
         RuntimeCalls runtime,
         SongSelectParts songSelect,
         MenuParts menus,
@@ -160,13 +127,13 @@ public static class RankingDropdownPatch
         NekiSetting friends)
     {
         MethodDef fill = NewSongSelectMethod(ScopesFillName, MethodSig.CreateInstance(
-            module.CorLibTypes.Void, module.CorLibTypes.Boolean));
+            weaver.Module.CorLibTypes.Void, weaver.Module.CorLibTypes.Boolean));
         fill.ParamDefs.Add(new ParamDefUser("withFriends", 1));
-        Local scope = AddLocal(module, fill);
-        IList<Instruction> body = fill.Body.Instructions;
+        Local scope = AddLocal(weaver.Module, fill);
+        List<Instruction> body = new List<Instruction>();
         Instruction online = Instruction.Create(OpCodes.Nop);
         Instruction select = Instruction.Create(OpCodes.Nop);
-        AddAll(body, new[]
+        body.AddRange(new[]
         {
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldfld, songSelect.RankingDropdown),
@@ -183,30 +150,29 @@ public static class RankingDropdownPatch
             Instruction.Create(OpCodes.Callvirt, menus.RankingSettingSet),
             online,
         });
-        AddAll(body, AddItem(songSelect, songSelect.RankingDropdown, Scopes[0].Label, Scopes[0].Value));
-        AddAll(body, new[]
+        body.AddRange(AddItem(songSelect, songSelect.RankingDropdown, Scopes[0].Label, Scopes[0].Value));
+        body.AddRange(new[]
         {
             Instruction.Create(OpCodes.Call, menus.FullyOffline),
             Instruction.Create(OpCodes.Brtrue, select),
         });
-        AddAll(body, AddItem(songSelect, songSelect.RankingDropdown, Scopes[1].Label, Scopes[1].Value));
-        AddAll(body, AddItemIf(songSelect, songSelect.RankingDropdown, Scopes[2].Label, Scopes[2].Value, new[]
+        body.AddRange(AddItem(songSelect, songSelect.RankingDropdown, Scopes[1].Label, Scopes[1].Value));
+        body.AddRange(AddItemIf(songSelect, songSelect.RankingDropdown, Scopes[2].Label, Scopes[2].Value, new[]
         {
             Instruction.Create(OpCodes.Ldarg_1),
         }));
         body.Add(select);
-        AddAll(body, ShownPick(songSelect, setting, FriendsVisible(runtime, friends, Instruction.Create(OpCodes.Ldarg_1)),
+        body.AddRange(ShownPick(songSelect, setting, FriendsVisible(runtime, friends, Instruction.Create(OpCodes.Ldarg_1)),
             runtime, Instruction.Create(OpCodes.Ldc_I4_1)));
         body.Add(Instruction.Create(OpCodes.Call, runtime.MenuScope));
         body.Add(Instruction.Create(OpCodes.Stloc, scope));
-        AddAll(body, SelectItem(songSelect, songSelect.RankingDropdown, scope));
+        body.AddRange(SelectItem(songSelect, songSelect.RankingDropdown, scope));
         body.Add(Instruction.Create(OpCodes.Ret));
-        songSelect.SongSelect.Methods.Add(fill);
-        return fill;
+        return weaver.Add(songSelect.SongSelect, fill, body);
     }
 
     private static MethodDef AddFillSorts(
-        ModuleDefMD module,
+        Weaver weaver,
         RuntimeCalls runtime,
         SongSelectParts songSelect,
         MenuParts menus,
@@ -214,13 +180,13 @@ public static class RankingDropdownPatch
         NekiSetting friends)
     {
         MethodDef fill = NewSongSelectMethod(SortsFillName, MethodSig.CreateInstance(
-            module.CorLibTypes.Void, module.CorLibTypes.Boolean));
+            weaver.Module.CorLibTypes.Void, weaver.Module.CorLibTypes.Boolean));
         fill.ParamDefs.Add(new ParamDefUser("withPpEntries", 1));
-        Local shown = AddLocal(module, fill);
-        Local scope = AddLocal(module, fill);
-        Local sort = AddLocal(module, fill);
-        IList<Instruction> body = fill.Body.Instructions;
-        AddAll(body, new[]
+        Local shown = AddLocal(weaver.Module, fill);
+        Local scope = AddLocal(weaver.Module, fill);
+        Local sort = AddLocal(weaver.Module, fill);
+        List<Instruction> body = new List<Instruction>();
+        body.AddRange(new[]
         {
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldfld, menus.SortMenu),
@@ -229,9 +195,9 @@ public static class RankingDropdownPatch
             Instruction.Create(OpCodes.Ldarg_1),
             Instruction.Create(OpCodes.Stfld, menus.PpEntriesShown),
         });
-        AddAll(body, ShownPick(songSelect, setting, FriendsShown(runtime, menus, friends),
+        body.AddRange(ShownPick(songSelect, setting, FriendsShown(runtime, menus, friends),
             runtime, Instruction.Create(OpCodes.Ldarg_1)));
-        AddAll(body, new[]
+        body.AddRange(new[]
         {
             Instruction.Create(OpCodes.Stloc, shown),
             Instruction.Create(OpCodes.Ldloc, shown),
@@ -244,28 +210,27 @@ public static class RankingDropdownPatch
             Instruction.Create(OpCodes.Call, runtime.MenuSort),
             Instruction.Create(OpCodes.Stloc, sort),
         });
-        AddAll(body, AddItem(songSelect, menus.SortMenu, "Score", 0));
-        AddAll(body, AddItemIf(songSelect, menus.SortMenu, "pp", 1, new[]
+        body.AddRange(AddItem(songSelect, menus.SortMenu, "Score", 0));
+        body.AddRange(AddItemIf(songSelect, menus.SortMenu, "pp", 1, new[]
         {
             Instruction.Create(OpCodes.Ldloc, scope),
             Instruction.Create(OpCodes.Ldarg_1),
             Instruction.Create(OpCodes.Call, runtime.MenuOffersPp),
         }));
-        AddAll(body, AddItemIf(songSelect, menus.SortMenu, "Mods", 2, new[]
+        body.AddRange(AddItemIf(songSelect, menus.SortMenu, "Mods", 2, new[]
         {
             Instruction.Create(OpCodes.Ldloc, scope),
             Instruction.Create(OpCodes.Call, runtime.MenuOffersMods),
         }));
-        AddAll(body, AddItemIf(songSelect, menus.SortMenu, "pp + Mods", 3, new[]
+        body.AddRange(AddItemIf(songSelect, menus.SortMenu, "pp + Mods", 3, new[]
         {
             Instruction.Create(OpCodes.Ldloc, scope),
             Instruction.Create(OpCodes.Ldarg_1),
             Instruction.Create(OpCodes.Call, runtime.MenuOffersPpMods),
         }));
-        AddAll(body, SelectItem(songSelect, menus.SortMenu, sort));
+        body.AddRange(SelectItem(songSelect, menus.SortMenu, sort));
         body.Add(Instruction.Create(OpCodes.Ret));
-        songSelect.SongSelect.Methods.Add(fill);
-        return fill;
+        return weaver.Add(songSelect.SongSelect, fill, body);
     }
 
     private static Local AddLocal(ModuleDefMD module, MethodDef method)
@@ -274,14 +239,6 @@ public static class RankingDropdownPatch
         method.Body.Variables.Add(local);
         method.Body.InitLocals = true;
         return local;
-    }
-
-    private static void AddAll(IList<Instruction> body, IEnumerable<Instruction> added)
-    {
-        foreach (Instruction instruction in added)
-        {
-            body.Add(instruction);
-        }
     }
 
     // The pick neki's setting and the pp and friend settings stand for, as the menus show it.
@@ -372,7 +329,7 @@ public static class RankingDropdownPatch
 
     // Friends shows only on maps with a leaderboard; the sort menu follows pp and the scope.
     private static MethodDef AddSync(
-        ModuleDefMD module,
+        Weaver weaver,
         RuntimeCalls runtime,
         SongSelectParts songSelect,
         LeaderboardParts leaderboard,
@@ -382,16 +339,16 @@ public static class RankingDropdownPatch
         MethodDef fillScopes,
         MethodDef fillSorts)
     {
-        MethodDef sync = NewSongSelectMethod(SyncName, MethodSig.CreateInstance(module.CorLibTypes.Void));
-        Local givesPp = new Local(module.CorLibTypes.Boolean);
-        Local hasBoard = new Local(module.CorLibTypes.Boolean);
+        MethodDef sync = NewSongSelectMethod(SyncName, MethodSig.CreateInstance(weaver.Module.CorLibTypes.Void));
+        Local givesPp = new Local(weaver.Module.CorLibTypes.Boolean);
+        Local hasBoard = new Local(weaver.Module.CorLibTypes.Boolean);
         sync.Body.Variables.Add(givesPp);
         sync.Body.Variables.Add(hasBoard);
         sync.Body.InitLocals = true;
         Instruction done = Instruction.Create(OpCodes.Ret);
         Instruction sameScopes = Instruction.Create(OpCodes.Ldloc, givesPp);
         Instruction refillSorts = Instruction.Create(OpCodes.Ldarg_0);
-        AddAll(sync.Body.Instructions, new[]
+        List<Instruction> body = new List<Instruction>
         {
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldfld, menus.SortMenu),
@@ -422,9 +379,9 @@ public static class RankingDropdownPatch
             Instruction.Create(OpCodes.Bne_Un, refillSorts),
             Instruction.Create(OpCodes.Ldsfld, songSelect.RankingSetting),
             Instruction.Create(OpCodes.Callvirt, songSelect.RankingSettingGet),
-        });
-        AddAll(sync.Body.Instructions, FriendsShown(runtime, menus, friends));
-        AddAll(sync.Body.Instructions, new[]
+        };
+        body.AddRange(FriendsShown(runtime, menus, friends));
+        body.AddRange(new[]
         {
             Instruction.Create(OpCodes.Call, runtime.MenuScopeOf),
             Instruction.Create(OpCodes.Ldarg_0),
@@ -435,16 +392,15 @@ public static class RankingDropdownPatch
             Instruction.Create(OpCodes.Call, fillSorts),
             done,
         });
-        songSelect.SongSelect.Methods.Add(sync);
-        return sync;
+        return weaver.Add(songSelect.SongSelect, sync, body);
     }
 
-    private static MethodDef AddSortPicked(ModuleDefMD module, SongSelectParts songSelect)
+    private static MethodDef AddSortPicked(Weaver weaver, SongSelectParts songSelect)
     {
         MethodDef picked = NewSongSelectMethod(SortPickedName, songSelect.OnRankingPicked.MethodSig.Clone());
         picked.ParamDefs.Add(new ParamDefUser("sender", 1));
         picked.ParamDefs.Add(new ParamDefUser("change", 2));
-        AddAll(picked.Body.Instructions, new[]
+        return weaver.Add(songSelect.SongSelect, picked, new[]
         {
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldarg_1),
@@ -452,18 +408,17 @@ public static class RankingDropdownPatch
             Instruction.Create(OpCodes.Call, songSelect.OnRankingPicked),
             Instruction.Create(OpCodes.Ret),
         });
-        songSelect.SongSelect.Methods.Add(picked);
-        return picked;
     }
 
     // Wherever neki reads its menu's pick, the two menus' picks are combined into one.
-    private static void CombineReads(RuntimeCalls runtime, SongSelectParts songSelect, MenuParts menus, MethodDef ppOnlyPick)
+    private static void CombineReads(
+        Weaver weaver, RuntimeCalls runtime, SongSelectParts songSelect, MenuParts menus, MethodDef ppOnlyPick)
     {
         foreach (MethodDef method in new[] { songSelect.OnRankingPicked, ppOnlyPick })
         {
-            IList<Instruction> body = method.Body.Instructions;
-            Instruction unbox = body.First(instruction => instruction.OpCode == OpCodes.Unbox_Any);
-            InsertAfter(body, unbox, new[]
+            WovenMethod code = weaver.Into(method);
+            Instruction unbox = code.Code.Only(instruction => instruction.OpCode == OpCodes.Unbox_Any);
+            code.After(unbox, Jumps.SkipNewCode, new[]
             {
                 Instruction.Create(OpCodes.Ldarg_0),
                 Instruction.Create(OpCodes.Ldfld, menus.SortMenu),
@@ -476,18 +431,18 @@ public static class RankingDropdownPatch
 
     // Switching between a Global ranking and its pp twin only re-sorts the scores neki already has.
     private static MethodDef AddPpOnlyPick(
-        ModuleDefMD module,
+        Weaver weaver,
         RuntimeCalls runtime,
         SongSelectParts songSelect,
         NekiSetting setting,
         NekiSetting friends)
     {
-        MethodDef pick = NewSongSelectMethod(PpOnlyPickName, MethodSig.CreateInstance(module.CorLibTypes.Boolean));
-        Local picked = new Local(module.CorLibTypes.Int32);
+        MethodDef pick = NewSongSelectMethod(PpOnlyPickName, MethodSig.CreateInstance(weaver.Module.CorLibTypes.Boolean));
+        Local picked = new Local(weaver.Module.CorLibTypes.Int32);
         pick.Body.Variables.Add(picked);
         pick.Body.InitLocals = true;
         Instruction notOnlyPp = Instruction.Create(OpCodes.Ldc_I4_0);
-        IList<Instruction> body = pick.Body.Instructions;
+        List<Instruction> body = new List<Instruction>();
         body.Add(Instruction.Create(OpCodes.Ldarg_0));
         body.Add(Instruction.Create(OpCodes.Ldfld, songSelect.RankingDropdown));
         body.Add(Instruction.Create(OpCodes.Ldfld, songSelect.DropdownPick));
@@ -513,26 +468,23 @@ public static class RankingDropdownPatch
         body.Add(Instruction.Create(OpCodes.Ret));
         body.Add(notOnlyPp);
         body.Add(Instruction.Create(OpCodes.Ret));
-        songSelect.SongSelect.Methods.Add(pick);
-        return pick;
+        return weaver.Add(songSelect.SongSelect, pick, body);
     }
 
     // neki stores the picked value as its ranking; a twin is stored as its plain ranking plus the pp and friend settings.
     private static void SplitPick(
-        ModuleDefMD module,
+        Weaver weaver,
         RuntimeCalls runtime,
         SongSelectParts songSelect,
         NekiSetting setting,
         NekiSetting friends,
         MethodDef ppOnlyPick)
     {
-        CilBody handler = songSelect.OnRankingPicked.Body;
-        Local isPp = new Local(module.CorLibTypes.Boolean);
-        Local isFriend = new Local(module.CorLibTypes.Boolean);
-        handler.Variables.Add(isPp);
-        handler.Variables.Add(isFriend);
-        Instruction unbox = handler.Instructions.First(instruction => instruction.OpCode == OpCodes.Unbox_Any);
-        InsertAfter(handler.Instructions, unbox, new[]
+        WovenMethod handler = weaver.Into(songSelect.OnRankingPicked);
+        Local isPp = handler.AddLocal(weaver.Module.CorLibTypes.Boolean);
+        Local isFriend = handler.AddLocal(weaver.Module.CorLibTypes.Boolean);
+        Instruction unbox = handler.Code.Only(instruction => instruction.OpCode == OpCodes.Unbox_Any);
+        handler.After(unbox, Jumps.SkipNewCode, new[]
         {
             Instruction.Create(OpCodes.Dup),
             Instruction.Create(OpCodes.Call, runtime.IsPp),
@@ -549,8 +501,8 @@ public static class RankingDropdownPatch
             Instruction.Create(OpCodes.Call, runtime.Base),
         });
 
-        Instruction originalStart = handler.Instructions[0];
-        InsertBefore(handler.Instructions, originalStart, new[]
+        Instruction originalStart = handler.First;
+        handler.AtStart(new[]
         {
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Call, ppOnlyPick),
@@ -564,37 +516,4 @@ public static class RankingDropdownPatch
         MethodAttributes attributes = MethodAttributes.Private | MethodAttributes.HideBySig;
         return new MethodDefUser(name, signature, attributes) { Body = new CilBody() };
     }
-
-    public static void InsertBefore(IList<Instruction> body, Instruction anchor, IList<Instruction> added)
-    {
-        int index = body.IndexOf(anchor);
-        for (int offset = 0; offset < added.Count; offset++)
-        {
-            body.Insert(index + offset, added[offset]);
-        }
-    }
-
-    public static void InsertAfter(IList<Instruction> body, Instruction anchor, IList<Instruction> added)
-    {
-        InsertBefore(body, body[body.IndexOf(anchor) + 1], added);
-    }
-
-    // Branches that landed on target now land on the first added instruction.
-    public static void ReplaceKeepingBranches(IList<Instruction> body, Instruction target, IList<Instruction> added)
-    {
-        int index = body.IndexOf(target);
-        target.OpCode = added[0].OpCode;
-        target.Operand = added[0].Operand;
-        for (int offset = 1; offset < added.Count; offset++)
-        {
-            body.Insert(index + offset, added[offset]);
-        }
-    }
-
-    public static void InsertBeforeTarget(IList<Instruction> body, Instruction target, IList<Instruction> added)
-    {
-        Instruction original = new Instruction(target.OpCode, target.Operand);
-        ReplaceKeepingBranches(body, target, added.Append(original).ToList());
-    }
 }
-

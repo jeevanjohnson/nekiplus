@@ -7,21 +7,18 @@ namespace NekiAvatarPatch;
 public static class FriendFetchPatch
 {
     public static void Apply(
-        ModuleDefMD module,
-        ModuleDefMD runtime,
+        Weaver weaver,
         OnlineFetchParts fetch,
         LeaderboardParts leaderboard,
         NekiHelpers helpers,
         NekiSetting rankingByPp,
         NekiSetting rankingFriends)
     {
-        IMethod ask = GameRuntime.Method(module, runtime, "FriendRanking", "AskShared");
-        IList<Instruction> body = fetch.Fetch.Body.Instructions;
-        Instruction global = fetch.AfterModsStored;
+        IMethod ask = weaver.Runtime("FriendRanking", "AskShared");
         Local question = fetch.Closure;
         Instruction keepGlobal = Instruction.Create(OpCodes.Nop);
 
-        RankingDropdownPatch.InsertBeforeTarget(body, global, new[]
+        weaver.Into(fetch.Fetch).Before(fetch.AfterModsStored, Jumps.RunNewCode, new[]
         {
             Instruction.Create(OpCodes.Ldsfld, rankingFriends.Field),
             Instruction.Create(OpCodes.Call, rankingFriends.Read),

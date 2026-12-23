@@ -54,7 +54,7 @@ public static class OnlineRankingCheck
 
     private static int LiteralValue(TypeDef enumType, string name)
     {
-        FieldDef literal = enumType.Fields.First(field => field.IsLiteral && field.Name == name);
+        FieldDef literal = enumType.Fields.Only(field => field.IsLiteral && field.Name == name);
         return Convert.ToInt32(literal.Constant.Value);
     }
 }

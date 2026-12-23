@@ -28,8 +28,8 @@ public sealed class DialogParts
     public static DialogParts Find(
         ModuleDefMD module, TypeDef game, TypeDef dialog, MethodDef anySprite)
     {
-        MethodDef draw = dialog.Methods.Single(method => method.Name == DrawName);
-        FieldDef dialogLayer = Fields(draw, OpCodes.Ldfld).First(field => !IsFlag(field));
+        MethodDef draw = dialog.Methods.Only(method => method.Name == DrawName);
+        FieldDef dialogLayer = Fields(draw, OpCodes.Ldfld).Only(field => !IsFlag(field));
         TypeDef layer = TypeOf(dialogLayer);
         MethodDef limitArea = FindLimitArea(layer);
 
@@ -46,7 +46,7 @@ public sealed class DialogParts
 
         FieldDef textBox = FindTextBox(dialog, vector);
         MethodDef setText = textBox.DeclaringType.Methods
-            .Single(method => method.Name == SetTextName);
+            .Only(method => method.Name == SetTextName);
 
         return new DialogParts
         {
@@ -58,7 +58,7 @@ public sealed class DialogParts
                 layer.Methods.Where(method => method.MethodSig.Params.Count == 0
                     && ListItem(method.ReturnType) == places[0].DeclaringType),
                 "layer sprites"),
-            LayerHasArea = Fields(limitArea, OpCodes.Stfld).First(IsFlag),
+            LayerHasArea = Fields(limitArea, OpCodes.Stfld).FirstMatch(IsFlag),
             LayerCentres = FindLayerCentres(layer),
             SpritePlace = places[0],
             SpriteStart = places[1],
@@ -67,8 +67,8 @@ public sealed class DialogParts
                 places[0].DeclaringType.Fields.Where(field => ListItem(field.FieldType) == move),
                 "sprite moves"),
             TextBox = textBox,
-            TextChanged = Fields(setText, OpCodes.Stfld).First(IsFlag),
-            MoveKind = move.Fields.Single(IsMoveKind),
+            TextChanged = Fields(setText, OpCodes.Stfld).Only(IsFlag),
+            MoveKind = move.Fields.Only(IsMoveKind),
             MoveFrom = movePlaces[0],
             MoveTo = movePlaces[1],
         };
@@ -101,14 +101,14 @@ public sealed class DialogParts
     private static FieldDef FindTextBox(TypeDef dialog, TypeSig vector)
     {
         const int placeAndBox = 2;
-        MethodDef build = dialog.Methods.Single(method => method.IsInstanceConstructor);
+        MethodDef build = dialog.Methods.Only(method => method.IsInstanceConstructor);
         MethodDef title = build.Body.Instructions
             .Where(instruction => instruction.OpCode == OpCodes.Newobj)
             .Select(instruction => ((IMethod)instruction.Operand).ResolveMethodDef())
-            .First(made => made?.MethodSig.Params.Count(parameter =>
+            .Only(made => made?.MethodSig.Params.Count(parameter =>
                     parameter.FullName == vector.FullName) == placeAndBox
                 && made.MethodSig.Params[0].ElementType == ElementType.String);
-        return Stored(title, vector).First(field => field.DeclaringType == title.DeclaringType);
+        return Stored(title, vector).Only(field => field.DeclaringType == title.DeclaringType);
     }
 
     private static TypeDef FindMove(ModuleDefMD module)

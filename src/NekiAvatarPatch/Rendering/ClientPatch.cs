@@ -19,59 +19,59 @@ public static class ClientPatch
     private const string ScoreDialogAnchor = "Use these mods";
 
     public static void Apply(
-        ModuleDefMD module, RenderParts parts, ClientParts client,
+        Weaver weaver, RenderParts parts, ClientParts client,
         ResultsParts results, RenderHooks hooks)
     {
-        AddSettings(module);
-        DrawOverGame(parts, hooks);
-        TakeInput(client, hooks);
-        AddScoreButton(client, hooks);
-        AddResultsButton(results, hooks);
+        AddSettings(weaver);
+        DrawOverGame(weaver, parts, hooks);
+        TakeInput(weaver, client, hooks);
+        AddScoreButton(weaver, client, hooks);
+        AddResultsButton(weaver, results, hooks);
         AskBeforeExit(client, hooks);
         KeepMusicOff(client, hooks);
         ShowWindowsCursor(client, hooks);
-        AddOptions(module, hooks);
+        AddOptions(weaver, hooks);
         hooks.Skip(client.ImportFiles);
     }
 
-    private static void AddSettings(ModuleDefMD module)
+    private static void AddSettings(Weaver weaver)
     {
-        NekiSetting.AddText(module, SpeedKey, UsualSpeed);
-        NekiSetting.AddText(module, NameKey, UsualName);
-        NekiSetting.AddText(module, FolderKey, string.Empty);
-        NekiSetting.AddText(module, TabKey, UsualTab);
-        NekiSetting.AddText(module, VolumeKey, string.Empty);
-        NekiSetting.Add(module, PauseKey, startsOn: true);
-        NekiSetting.Add(module, ResultsKey, startsOn: true);
+        NekiSetting.AddText(weaver, SpeedKey, UsualSpeed);
+        NekiSetting.AddText(weaver, NameKey, UsualName);
+        NekiSetting.AddText(weaver, FolderKey, string.Empty);
+        NekiSetting.AddText(weaver, TabKey, UsualTab);
+        NekiSetting.AddText(weaver, VolumeKey, string.Empty);
+        NekiSetting.Add(weaver, PauseKey, startsOn: true);
+        NekiSetting.Add(weaver, ResultsKey, startsOn: true);
     }
 
     // neki draws its cursor right after this place, so the overlay stays under it.
-    private static void DrawOverGame(RenderParts parts, RenderHooks hooks)
+    private static void DrawOverGame(Weaver weaver, RenderParts parts, RenderHooks hooks)
     {
-        IList<Instruction> body = parts.Draw.Body.Instructions;
-        Instruction cursorCheck = body
+        WovenMethod draw = weaver.Into(parts.Draw);
+        Instruction cursorCheck = draw.Code
             .SkipWhile(instruction => instruction.Operand is not IMethod { Name.String: "DrawDialog" })
-            .First(instruction => instruction.OpCode == OpCodes.Brtrue
+            .Only(instruction => instruction.OpCode == OpCodes.Brtrue
                 || instruction.OpCode == OpCodes.Brtrue_S);
-        RankingDropdownPatch.InsertBeforeTarget(body, cursorCheck, new[]
+        draw.Before(cursorCheck, Jumps.RunNewCode, new[]
         {
             Instruction.Create(OpCodes.Call, hooks.Method(Host, "Draw")),
         });
     }
 
-    private static void TakeInput(ClientParts client, RenderHooks hooks)
+    private static void TakeInput(Weaver weaver, ClientParts client, RenderHooks hooks)
     {
         hooks.PassReturnThrough(client.MouseInWindow, Host, "MouseInWindow");
-        IList<Instruction> body = client.KeyReader.Body.Instructions;
-        int call = body.IndexOf(body.Single(instruction =>
-            instruction.Operand is IMethod called && called.Name == "GetKeyboardState"));
-        Instruction keys = body[call - 1];
-        Instruction after = body[call + 1];
+        WovenMethod reader = weaver.Into(client.KeyReader);
+        Instruction read = reader.Place("keyboard read", instruction =>
+            instruction.Operand is IMethod called && called.Name == "GetKeyboardState");
+        Instruction keys = reader.Previous(read);
+        Instruction after = reader.Next(read);
         if (!keys.IsLdloc() || after.OpCode != OpCodes.Pop)
         {
             throw new PatchException("The keyboard read has an unknown shape.");
         }
-        RankingDropdownPatch.InsertAfter(body, after, new[]
+        reader.After(after, Jumps.SkipNewCode, new[]
         {
             new Instruction(keys.OpCode, keys.Operand),
             Instruction.Create(OpCodes.Call, hooks.Method(Host, "FilterKeys")),
@@ -80,17 +80,17 @@ public static class ClientPatch
 
     // neki only adds its delete and export buttons to scores on this PC, so
     // this one goes after them, where online scores pass too.
-    private static void AddScoreButton(ClientParts client, RenderHooks hooks)
+    private static void AddScoreButton(Weaver weaver, ClientParts client, RenderHooks hooks)
     {
-        IList<Instruction> body = client.ScoreDialog.Body.Instructions;
-        Instruction text = body.Single(instruction =>
+        WovenMethod dialog = weaver.Into(client.ScoreDialog);
+        Instruction text = dialog.Place($"'{ScoreDialogAnchor}' button", instruction =>
             instruction.Operand as string == ScoreDialogAnchor);
-        Instruction nextButton = body[body.IndexOf(text) - 1];
+        Instruction nextButton = dialog.Previous(text);
         if (nextButton.OpCode != OpCodes.Ldarg_0)
         {
             throw new PatchException("The score dialog's buttons have an unknown shape.");
         }
-        RankingDropdownPatch.InsertBeforeTarget(body, nextButton, new[]
+        dialog.Before(nextButton, Jumps.RunNewCode, new[]
         {
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldarg_1),
@@ -98,10 +98,10 @@ public static class ClientPatch
         });
     }
 
-    private static void AddResultsButton(ResultsParts results, RenderHooks hooks)
+    private static void AddResultsButton(Weaver weaver, ResultsParts results, RenderHooks hooks)
     {
-        IList<Instruction> body = results.Buttons.Body.Instructions;
-        RankingDropdownPatch.InsertBeforeTarget(body, body[body.Count - 1], new[]
+        WovenMethod buttons = weaver.Into(results.Buttons);
+        buttons.Before(buttons.Last, Jumps.RunNewCode, new[]
         {
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldfld, results.Layer),
@@ -131,8 +131,7 @@ public static class ClientPatch
     private static void ShowWindowsCursor(ClientParts client, RenderHooks hooks)
     {
         const int choices = 3;
-        IList<Instruction> body = client.CursorChoice.Body.Instructions;
-        List<FieldDef> fields = body
+        List<FieldDef> fields = client.CursorChoice.Body.Instructions
             .Where(instruction => instruction.OpCode == OpCodes.Stsfld)
             .Select(instruction => (FieldDef)instruction.Operand)
             .Where(field => field.DeclaringType == client.CursorChoice.DeclaringType)
@@ -142,25 +141,24 @@ public static class ClientPatch
         {
             throw new PatchException("The cursor choice has an unknown shape.");
         }
-        hooks.PassStoredThrough(body, fields[0], Host, "GameCursor");
-        hooks.PassStoredThrough(body, fields[1], Host, "WindowsCursor");
+        hooks.PassStoredThrough(client.CursorChoice, fields[0], Host, "GameCursor");
+        hooks.PassStoredThrough(client.CursorChoice, fields[1], Host, "WindowsCursor");
     }
 
-    private static void AddOptions(ModuleDefMD module, RenderHooks hooks)
+    private static void AddOptions(Weaver weaver, RenderHooks hooks)
     {
         MethodDef build = ModuleSearch.Single(
-            ModuleSearch.MethodsWithBodies(module).Where(method =>
+            ModuleSearch.MethodsWithBodies(weaver.Module).Where(method =>
                 method.Name != OptionsPatch.SectionMethodName
                 && RenderParts.Calls(method, null, OptionsPatch.SectionMethodName)),
             "options build");
-        IList<Instruction> body = build.Body.Instructions;
-        Instruction addSection = body.Single(instruction =>
+        WovenMethod options = weaver.Into(build);
+        Instruction addSection = options.Place("nekiplus options section", instruction =>
             instruction.Operand is IMethod called && called.Name == OptionsPatch.SectionMethodName);
         TypeSig item = ((GenericInstSig)((IMethod)addSection.Operand)
             .MethodSig.Params[0]).GenericArguments[0];
-        IMethod withSection = new MethodSpecUser(
-            (IMethodDefOrRef)hooks.Method(Host, "WithSection"), new GenericInstMethodSig(item));
-        RankingDropdownPatch.InsertAfter(body, addSection, new[]
+        IMethod withSection = RuntimeCalls.ForType(hooks.Method(Host, "WithSection"), item);
+        options.After(addSection, Jumps.SkipNewCode, new[]
         {
             Instruction.Create(OpCodes.Call, withSection),
         });

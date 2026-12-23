@@ -1,3 +1,5 @@
+using dnlib.DotNet;
+using NekiAvatarPatch.Weaving;
 using NekiPlus.Core;
 using Xunit;
 
@@ -91,6 +93,30 @@ public sealed class PatchedGameTests
 
         Assert.Equal(before, File.ReadAllBytes(install.OriginalExe));
         Assert.Equal(new[] { "data", "neki.exe", "neki.ini" }, ListNames(install.InstallFolder));
+    }
+
+    [Fact]
+    public void An_unknown_neki_leaves_no_half_patched_game()
+    {
+        using FakeInstall install = new FakeInstall();
+        RenameInNeki(install.OriginalExe, "TopCentre", "SomethingElse");
+        PatchedGame game = new PatchedGame(install.GameFolder);
+
+        PatchException problem = Assert.Throws<PatchException>(() => game.Prepare(install.OriginalExe));
+
+        Assert.StartsWith("leaderboard note: Expected one text origin", problem.Message);
+        Assert.False(File.Exists(game.ExePath));
+        Assert.False(File.Exists(game.ExePath + ".new"));
+    }
+
+    private static void RenameInNeki(string exe, string name, string newName)
+    {
+        using ModuleDefMD neki = ModuleDefMD.Load(File.ReadAllBytes(exe));
+        foreach (FieldDef field in neki.GetTypes().SelectMany(type => type.Fields).Where(field => field.Name == name))
+        {
+            field.Name = newName;
+        }
+        neki.Write(exe);
     }
 
     private static string ReadGameFile(FakeInstall install, params string[] parts)

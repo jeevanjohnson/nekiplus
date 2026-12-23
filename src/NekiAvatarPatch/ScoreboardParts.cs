@@ -166,7 +166,7 @@ public sealed class ScoreboardParts
     // SetBigNumber only writes the rank on counted rows; the personal best row is the uncounted one.
     private static IField FirstBoolRead(MethodDef setRank)
     {
-        Instruction read = setRank.Body.Instructions.First(instruction =>
+        Instruction read = setRank.Body.Instructions.Only(instruction =>
             instruction.OpCode == OpCodes.Ldfld
             && instruction.Operand is IField field
             && field.FieldSig.Type.ElementType == ElementType.Boolean);

@@ -7,16 +7,14 @@ namespace NekiAvatarPatch;
 public static class FriendColourPatch
 {
     public static void Apply(
-        ModuleDefMD module,
-        ModuleDefMD runtime,
+        Weaver weaver,
         SongSelectParts songSelect,
         RowParts row,
         NekiHelpers helpers,
         NekiSetting rankingFriends)
     {
-        IMethod shows = GameRuntime.Method(module, runtime, "FriendColour", "Shows");
-        IList<Instruction> body = row.DrawRow.Body.Instructions;
-        RankingDropdownPatch.InsertBefore(body, row.FriendColourCheck, new[]
+        IMethod shows = weaver.Runtime("FriendColour", "Shows");
+        weaver.Into(row.DrawRow).Before(row.FriendColourCheck, Jumps.SkipNewCode, new[]
         {
             Instruction.Create(OpCodes.Pop),
             Instruction.Create(OpCodes.Ldsfld, rankingFriends.Field),

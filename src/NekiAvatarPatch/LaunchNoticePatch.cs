@@ -14,24 +14,17 @@ public static class LaunchNoticePatch
     private const string MenuSound = "bgm_welcome_circles";
     private const string ColorGetterName = "get_LightSkyBlue";
 
-    public static void Apply(ModuleDefMD module, ModuleDefMD runtime)
+    public static void Apply(Weaver weaver)
     {
+        ModuleDefMD module = weaver.Module;
         IMethod showNotice = FindShowNotice(module);
         IMethod noticeColor = FindColorGetter(showNotice, ColorGetterName);
-        IMethod sendSignal = GameRuntime.Method(module, runtime, "LaunchSignal", "Send");
+        IMethod sendSignal = weaver.Runtime("LaunchSignal", "Send");
         MethodDef menuStart = FindMenuStart(module);
         FieldDef shownFlag = AddShownFlag(module, menuStart.DeclaringType);
 
-        IList<Instruction> body = menuStart.Body.Instructions;
-        List<Instruction> notice =
-            BuildNotice(showNotice, noticeColor, sendSignal, shownFlag, body[0]);
-        for (int index = 0; index < notice.Count; index++)
-        {
-            body.Insert(index, notice[index]);
-        }
-
-        menuStart.Body.SimplifyBranches();
-        menuStart.Body.OptimizeBranches();
+        WovenMethod code = weaver.Into(menuStart);
+        code.AtStart(BuildNotice(showNotice, noticeColor, sendSignal, shownFlag, code.First));
     }
 
     public static MethodDef FindMenuStart(ModuleDefMD module)

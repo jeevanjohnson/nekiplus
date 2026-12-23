@@ -6,13 +6,13 @@ namespace NekiAvatarPatch;
 // neki leaves the leaderboard as it was after a switch to another profile, so the switch reloads it.
 public static class ProfileSwitchPatch
 {
-    public static void Apply(TypeDef profiles, OnlineFetchParts fetch, MethodDef reloadLeaderboard)
+    public static void Apply(
+        Weaver weaver, TypeDef profiles, OnlineFetchParts fetch, MethodDef reloadLeaderboard)
     {
-        IList<Instruction> body = FindSwitch(profiles, fetch.UsernameSetting).Body.Instructions;
-        List<Instruction> ends = body.Where(instruction => instruction.OpCode == OpCodes.Ret).ToList();
-        foreach (Instruction end in ends)
+        WovenMethod code = weaver.Into(FindSwitch(profiles, fetch.UsernameSetting));
+        foreach (Instruction end in code.Returns)
         {
-            RankingDropdownPatch.InsertBeforeTarget(body, end, new[]
+            code.Before(end, Jumps.RunNewCode, new[]
             {
                 Instruction.Create(OpCodes.Call, reloadLeaderboard),
             });

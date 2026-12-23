@@ -6,10 +6,10 @@ namespace NekiAvatarPatch;
 public static class FriendProfilePatch
 {
     public static TypeDef Apply(
-        ModuleDefMD module, ModuleDefMD runtime, NekiHelpers helpers)
+        Weaver weaver, NekiHelpers helpers)
     {
         MethodDef delete = ModuleSearch.Single(
-            ModuleSearch.MethodsWithBodies(module).Where(method =>
+            ModuleSearch.MethodsWithBodies(weaver.Module).Where(method =>
                 ModuleSearch.LoadsString(method,
                     "The profile in use cannot be deleted.")),
             "profile delete");
@@ -21,10 +21,10 @@ public static class FriendProfilePatch
             && HasTwoNames(method)
             && method.ReturnType.ElementType == ElementType.Class),
             "profile merge");
-        Hook(module, runtime, helpers, rename, "Rename", OpCodes.Blt);
-        Hook(module, runtime, helpers, clone, "Clone", OpCodes.Blt);
-        Hook(module, runtime, helpers, merge, "Merge", OpCodes.Brfalse);
-        Hook(module, runtime, helpers, delete, "Delete", OpCodes.Brtrue);
+        Hook(weaver, helpers, rename, "Rename", OpCodes.Blt);
+        Hook(weaver, helpers, clone, "Clone", OpCodes.Blt);
+        Hook(weaver, helpers, merge, "Merge", OpCodes.Brfalse);
+        Hook(weaver, helpers, delete, "Delete", OpCodes.Brtrue);
         return store;
     }
 
@@ -46,12 +46,11 @@ public static class FriendProfilePatch
     }
 
     private static void Hook(
-        ModuleDefMD module, ModuleDefMD runtime, NekiHelpers helpers,
+        Weaver weaver, NekiHelpers helpers,
         MethodDef method, string operation, OpCode failure)
     {
-        IList<Instruction> body = method.Body.Instructions;
-        foreach (Instruction end in body.Where(instruction =>
-            instruction.OpCode == OpCodes.Ret).ToArray())
+        WovenMethod code = weaver.Into(method);
+        foreach (Instruction end in code.Returns)
         {
             Instruction done = Instruction.Create(OpCodes.Ret);
             List<Instruction> hook = new()
@@ -65,17 +64,17 @@ public static class FriendProfilePatch
             hook.Add(Instruction.Create(failure, done));
             hook.Add(Instruction.Create(OpCodes.Call, helpers.ProfileStore));
             hook.Add(Instruction.Create(OpCodes.Call,
-                GameRuntime.Method(module, runtime, "FriendBook", "Shared")));
+                weaver.Runtime("FriendBook", "Shared")));
             hook.Add(Instruction.Create(OpCodes.Ldarg_0));
             if (operation != "Delete")
             {
                 hook.Add(Instruction.Create(OpCodes.Ldarg_1));
             }
             hook.Add(Instruction.Create(OpCodes.Callvirt,
-                GameRuntime.Method(module, runtime, "FriendBook", operation)));
+                weaver.Runtime("FriendBook", operation)));
             hook.Add(Instruction.Create(OpCodes.Call, helpers.ReloadLeaderboard));
             hook.Add(done);
-            RankingDropdownPatch.ReplaceKeepingBranches(body, end, hook);
+            code.Replace(new[] { end }, hook);
         }
     }
 }

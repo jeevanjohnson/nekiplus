@@ -11,29 +11,26 @@ public static class InGameScoreboardPatch
     private const string ScoreContract = "INekiScore";
 
     public static void Apply(
-        ModuleDefMD module,
-        ModuleDefMD runtime,
+        Weaver weaver,
         SongSelectParts songSelect,
         LeaderboardParts leaderboard,
         NekiSetting rankingByPp,
         NekiSetting showScore,
         FieldDef ppByScoreId)
     {
-        ScoreboardParts scoreboard = ScoreboardParts.Find(module, leaderboard.ScoreType);
-        AddRowContract(module, runtime, leaderboard, scoreboard);
-        KeepLocalPpOnlyWithScoreHidden(module, runtime, scoreboard, showScore);
-        ShowPpOnPpBoards(module, runtime, songSelect, leaderboard, scoreboard, rankingByPp, showScore, ppByScoreId);
-        RankingsPatch.FixBranchSizes(scoreboard.Load.DeclaringType);
+        ScoreboardParts scoreboard = ScoreboardParts.Find(weaver.Module, leaderboard.ScoreType);
+        AddRowContract(weaver, leaderboard, scoreboard);
+        KeepLocalPpOnlyWithScoreHidden(weaver, scoreboard, showScore);
+        ShowPpOnPpBoards(weaver, songSelect, leaderboard, scoreboard, rankingByPp, showScore, ppByScoreId);
     }
 
     private static void KeepLocalPpOnlyWithScoreHidden(
-        ModuleDefMD module,
-        ModuleDefMD runtime,
+        Weaver weaver,
         ScoreboardParts scoreboard,
         NekiSetting showScore)
     {
-        IMethod keeps = GameRuntime.Method(module, runtime, "InGameScoreboard", "KeepsLocalPp");
-        RankingDropdownPatch.InsertBefore(scoreboard.Load.Body.Instructions, scoreboard.LocalPpStore, new[]
+        IMethod keeps = weaver.Runtime("InGameScoreboard", "KeepsLocalPp");
+        weaver.Into(scoreboard.Load).Before(scoreboard.LocalPpStore, Jumps.SkipNewCode, new[]
         {
             Instruction.Create(OpCodes.Ldsfld, showScore.Field),
             Instruction.Create(OpCodes.Call, showScore.Read),
@@ -42,8 +39,7 @@ public static class InGameScoreboardPatch
     }
 
     private static void ShowPpOnPpBoards(
-        ModuleDefMD module,
-        ModuleDefMD runtime,
+        Weaver weaver,
         SongSelectParts songSelect,
         LeaderboardParts leaderboard,
         ScoreboardParts scoreboard,
@@ -52,8 +48,9 @@ public static class InGameScoreboardPatch
         FieldDef ppByScoreId)
     {
         IMethod showPp = RuntimeCalls.ForType(
-            GameRuntime.Method(module, runtime, "InGameScoreboard", "ShowPp"),
-            leaderboard.ScoreType);
+            weaver.Runtime("InGameScoreboard", "ShowPp"),
+            leaderboard.ScoreType.ToTypeSig());
+        IMethod newLocalPp = PersonalBestPatch.NewLocalPpFunc(weaver.Module, leaderboard, scoreboard.LocalPp);
         List<Instruction> call = new List<Instruction>
         {
             Instruction.Create(OpCodes.Ldsfld, scoreboard.Board),
@@ -63,7 +60,7 @@ public static class InGameScoreboardPatch
             Instruction.Create(OpCodes.Ldsfld, ppByScoreId),
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldftn, scoreboard.LocalPp),
-            Instruction.Create(OpCodes.Newobj, PersonalBestPatch.NewLocalPpFunc(module, leaderboard, scoreboard.LocalPp)),
+            Instruction.Create(OpCodes.Newobj, newLocalPp),
         };
         call.AddRange(scoreboard.CanWorkOutPp.Select(original => new Instruction(original.OpCode, original.Operand)));
         call.AddRange(new[]
@@ -79,50 +76,55 @@ public static class InGameScoreboardPatch
             Instruction.Create(OpCodes.Ldfld, leaderboard.MapStatus),
             Instruction.Create(OpCodes.Call, showPp),
         });
-        RankingDropdownPatch.InsertBeforeTarget(scoreboard.Build.Body.Instructions, scoreboard.Layout, call);
+        weaver.Into(scoreboard.Build).Before(scoreboard.Layout, Jumps.RunNewCode, call);
     }
 
     private static void AddRowContract(
-        ModuleDefMD module,
-        ModuleDefMD runtime,
+        Weaver weaver,
         LeaderboardParts leaderboard,
         ScoreboardParts scoreboard)
     {
+        ModuleDefMD module = weaver.Module;
         TypeDef row = scoreboard.Row;
-        ITypeDefOrRef contract = module.Import(GameRuntime.Type(runtime, RowContract));
-        ITypeDefOrRef scoreContract = module.Import(GameRuntime.Type(runtime, ScoreContract));
+        ITypeDefOrRef contract = module.Import(weaver.RuntimeType(RowContract));
+        ITypeDefOrRef scoreContract = module.Import(weaver.RuntimeType(ScoreContract));
         row.Interfaces.Add(new InterfaceImplUser(contract));
 
-        row.Methods.Add(Method("get_Score", scoreContract.ToTypeSig(), null, new[]
+        AddRowMethod(weaver, row, NewMethod("get_Score", scoreContract.ToTypeSig(), null), new[]
         {
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldfld, scoreboard.ScoreOfRow),
-        }));
-        row.Methods.Add(Method("get_IsPersonalBest", module.CorLibTypes.Boolean, null, new[]
+        });
+        AddRowMethod(weaver, row, NewMethod("get_IsPersonalBest", module.CorLibTypes.Boolean, null), new[]
         {
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldfld, scoreboard.Counted),
             Instruction.Create(OpCodes.Ldc_I4_0),
             Instruction.Create(OpCodes.Ceq),
-        }));
-        row.Methods.Add(Method("ShowPp", module.CorLibTypes.Void, scoreboard.ShowPp.MethodSig.Params[0], new[]
+        });
+        TypeSig pp = scoreboard.ShowPp.MethodSig.Params[0];
+        AddRowMethod(weaver, row, NewMethod("ShowPp", module.CorLibTypes.Void, pp), new[]
         {
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldarg_1),
             Instruction.Create(OpCodes.Call, scoreboard.ShowPp),
-        }));
-        row.Methods.Add(ShowScore(module, leaderboard, scoreboard, scoreContract));
-        row.Methods.Add(ShowRank(module, scoreboard));
+        });
+        AddShowScore(weaver, leaderboard, scoreboard, scoreContract);
+        AddShowRank(weaver, scoreboard);
     }
 
-    private static MethodDef ShowScore(
-        ModuleDefMD module,
+    private static void AddShowScore(
+        Weaver weaver,
         LeaderboardParts leaderboard,
         ScoreboardParts scoreboard,
         ITypeDefOrRef scoreContract)
     {
         Local noPoints = new Local(scoreboard.SetScore.MethodSig.Params[1]);
-        MethodDef method = Method("ShowScore", module.CorLibTypes.Void, scoreContract.ToTypeSig(), new[]
+        MethodDef method = NewMethod(
+            "ShowScore", weaver.Module.CorLibTypes.Void, scoreContract.ToTypeSig());
+        method.Body.Variables.Add(noPoints);
+        method.Body.InitLocals = true;
+        AddRowMethod(weaver, scoreboard.Row, method, new[]
         {
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldarg_1),
@@ -132,15 +134,13 @@ public static class InGameScoreboardPatch
             Instruction.Create(OpCodes.Ldloc, noPoints),
             Instruction.Create(OpCodes.Callvirt, scoreboard.SetScore),
         });
-        method.Body.Variables.Add(noPoints);
-        method.Body.InitLocals = true;
-        return method;
     }
 
     // neki writes the rank only on counted rows, so the personal best row is counted just for this write.
-    private static MethodDef ShowRank(ModuleDefMD module, ScoreboardParts scoreboard)
+    private static void AddShowRank(Weaver weaver, ScoreboardParts scoreboard)
     {
-        return Method("ShowRank", module.CorLibTypes.Void, module.CorLibTypes.Int32, new[]
+        ICorLibTypes types = weaver.Module.CorLibTypes;
+        AddRowMethod(weaver, scoreboard.Row, NewMethod("ShowRank", types.Void, types.Int32), new[]
         {
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldc_I4_1),
@@ -154,7 +154,13 @@ public static class InGameScoreboardPatch
         });
     }
 
-    private static MethodDef Method(string name, TypeSig returnType, TypeSig? parameter, IList<Instruction> body)
+    private static void AddRowMethod(
+        Weaver weaver, TypeDef row, MethodDef method, IEnumerable<Instruction> body)
+    {
+        weaver.Add(row, method, body.Append(Instruction.Create(OpCodes.Ret)));
+    }
+
+    private static MethodDef NewMethod(string name, TypeSig returnType, TypeSig? parameter)
     {
         MethodSig signature = parameter == null
             ? MethodSig.CreateInstance(returnType)
@@ -170,11 +176,6 @@ public static class InGameScoreboardPatch
         {
             method.ParamDefs.Add(new ParamDefUser("value", 1));
         }
-        foreach (Instruction instruction in body)
-        {
-            method.Body.Instructions.Add(instruction);
-        }
-        method.Body.Instructions.Add(Instruction.Create(OpCodes.Ret));
         return method;
     }
 }

@@ -9,8 +9,8 @@ public sealed class RowParts
     private const int RowParameterCount = 6;
 
     public required MethodDef DrawRow { get; init; }
-    public required int ScoreLineMade { get; init; }
-    public required int SideTextMade { get; init; }
+    public required Instruction ScoreLineMade { get; init; }
+    public required Instruction SideTextMade { get; init; }
     public required IField ComboOfScore { get; init; }
     public required IField UserOfScore { get; init; }
     public required IField IdOfUser { get; init; }
@@ -30,8 +30,8 @@ public sealed class RowParts
         return new RowParts
         {
             DrawRow = row,
-            ScoreLineMade = scoreLine,
-            SideTextMade = IndexOfSideText(body, leaderboard.ShownPp),
+            ScoreLineMade = body[scoreLine],
+            SideTextMade = body[IndexOfSideText(body, leaderboard.ShownPp)],
             ComboOfScore = (IField)body[scoreLine - 2].Operand,
             UserOfScore = user,
             IdOfUser = id,
@@ -51,7 +51,7 @@ public sealed class RowParts
     private static int IndexOfSideText(IList<Instruction> body, FieldDef shownPp)
     {
         int ppLookup = Enumerable.Range(0, body.Count)
-            .First(index => body[index].OpCode == OpCodes.Ldfld && body[index].Operand == shownPp);
+            .Only(index => body[index].OpCode == OpCodes.Ldfld && body[index].Operand == shownPp);
         IEnumerable<int> matches = Enumerable.Range(ppLookup, body.Count - ppLookup)
             .Where(index => IsCall(body[index], "Concat"))
             .Where(index => ((IMethod)body[index].Operand).MethodSig.Params[0] is SZArraySig)

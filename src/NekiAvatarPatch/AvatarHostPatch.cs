@@ -8,15 +8,15 @@ public static class AvatarHostPatch
     public const string BlockedAvatarHost = "https://a.offline.invalid";
     public const string AvatarHost = "https://a.ppy.sh";
 
-    public static void Apply(ModuleDefMD module)
+    public static void Apply(Weaver weaver)
     {
-        IEnumerable<Instruction> hostStrings = ModuleSearch.MethodsWithBodies(module)
-            .Where(method => method.IsStaticConstructor)
-            .SelectMany(method => method.Body.Instructions)
-            .Where(instruction => instruction.OpCode == OpCodes.Ldstr)
-            .Where(instruction => (string)instruction.Operand == BlockedAvatarHost);
-
-        Instruction hostString = ModuleSearch.Single(hostStrings, "blocked avatar host");
-        hostString.Operand = AvatarHost;
+        MethodDef hosts = ModuleSearch.Single(
+            ModuleSearch.MethodsWithBodies(weaver.Module).Where(method =>
+                method.IsStaticConstructor && ModuleSearch.LoadsString(method, BlockedAvatarHost)),
+            "list of hosts");
+        WovenMethod code = weaver.Into(hosts);
+        Instruction host = code.Place("blocked avatar host", instruction =>
+            instruction.OpCode == OpCodes.Ldstr && (string)instruction.Operand == BlockedAvatarHost);
+        code.Rewrite(host, OpCodes.Ldstr, AvatarHost);
     }
 }

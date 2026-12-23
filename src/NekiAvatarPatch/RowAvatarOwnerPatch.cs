@@ -7,14 +7,16 @@ public static class RowAvatarOwnerPatch
 {
     public const string OwnerMethodName = "NekiAvatarOwner";
     private const int OwnerSearchWindow = 60;
+    private const int IdCheckLength = 10;
 
-    public static void Apply(ModuleDefMD module)
+    public static void Apply(Weaver weaver)
     {
+        ModuleDefMD module = weaver.Module;
         RowAvatarSite site = FindRowAvatarSite(module);
         PlayerNameFields names = PlayerNameFields.Find(module, site.UserField);
         MethodDef isOnlineRanking = OnlineRankingCheck.Find(site.Method.DeclaringType);
-        MethodDef ownerMethod = AddOwnerMethod(module, site, names);
-        RewriteRowAvatarSite(site, ownerMethod, isOnlineRanking);
+        MethodDef ownerMethod = AddOwnerMethod(weaver, site, names);
+        RewriteRowAvatarSite(weaver, site, ownerMethod, isOnlineRanking);
     }
 
     private static RowAvatarSite FindRowAvatarSite(ModuleDefMD module)
@@ -29,7 +31,7 @@ public static class RowAvatarOwnerPatch
     private static RowAvatarSite? TryReadSite(MethodDef method)
     {
         IList<Instruction> body = method.Body.Instructions;
-        for (int start = 0; start + 10 < body.Count; start++)
+        for (int start = 0; start + IdCheckLength < body.Count; start++)
         {
             RowAvatarSite? site = TryReadSiteAt(method, body, start);
             if (site != null)
@@ -62,7 +64,11 @@ public static class RowAvatarOwnerPatch
             return null;
         }
         return new RowAvatarSite(
-            method, start, setAvatarIndex, userField!, idField!,
+            method,
+            body.Skip(start).Take(IdCheckLength).ToArray(),
+            FindUserLoads(body, start + IdCheckLength, setAvatarIndex, userField!),
+            userField!,
+            idField!,
             localUserField, listArgument.GetParameter(method.Parameters));
     }
 
@@ -89,7 +95,7 @@ public static class RowAvatarOwnerPatch
     private static int FindSetAvatarCall(IList<Instruction> body, int start, FieldDef userField)
     {
         int end = Math.Min(body.Count - 3, start + OwnerSearchWindow);
-        for (int index = start + 10; index < end; index++)
+        for (int index = start + IdCheckLength; index < end; index++)
         {
             if (body[index].OpCode != OpCodes.Callvirt || body[index].Operand is not MethodDef called)
             {
@@ -124,8 +130,9 @@ public static class RowAvatarOwnerPatch
     }
 
     private static MethodDef AddOwnerMethod(
-        ModuleDefMD module, RowAvatarSite site, PlayerNameFields names)
+        Weaver weaver, RowAvatarSite site, PlayerNameFields names)
     {
+        ModuleDefMD module = weaver.Module;
         TypeSig userType = site.UserField.FieldType;
         TypeSig scoreType = site.UserField.DeclaringType.ToTypeSig();
         TypeSig flag = module.CorLibTypes.Boolean;
@@ -140,23 +147,20 @@ public static class RowAvatarOwnerPatch
         owner.Parameters[1].ParamDef!.Name = "isPersonalBest";
         owner.Parameters[2].CreateParamDef();
         owner.Parameters[2].ParamDef!.Name = "isOnlineRanking";
-        owner.Body = BuildOwnerBody(module, site, names);
-
-        site.Method.DeclaringType.Methods.Add(owner);
-        return owner;
+        owner.Body = new CilBody { InitLocals = true };
+        Local user = owner.Body.Variables.Add(new Local(userType, "user"));
+        Local localUser = owner.Body.Variables.Add(new Local(userType, "localUser"));
+        return weaver.Add(
+            site.Method.DeclaringType, owner, OwnerCode(module, site, names, user, localUser));
     }
 
-    private static CilBody BuildOwnerBody(
-        ModuleDefMD module, RowAvatarSite site, PlayerNameFields names)
+    private static IEnumerable<Instruction> OwnerCode(
+        ModuleDefMD module, RowAvatarSite site, PlayerNameFields names, Local user, Local localUser)
     {
-        CilBody body = new CilBody { InitLocals = true };
-        Local user = body.Variables.Add(new Local(site.UserField.FieldType, "user"));
-        Local localUser = body.Variables.Add(new Local(site.UserField.FieldType, "localUser"));
-
         Instruction returnNull = Instruction.Create(OpCodes.Ldnull);
         Instruction returnLocalUser = Instruction.Create(OpCodes.Ldloc, localUser);
         Instruction tryLocalUser = Instruction.Create(OpCodes.Ldarg_2);
-        IList<Instruction> code = body.Instructions;
+        List<Instruction> code = new List<Instruction>();
 
         code.Add(Instruction.Create(OpCodes.Ldarg_0));
         code.Add(Instruction.Create(OpCodes.Brfalse, returnNull));
@@ -199,9 +203,7 @@ public static class RowAvatarOwnerPatch
         code.Add(returnNull);
         code.Add(Instruction.Create(OpCodes.Ret));
 
-        body.SimplifyBranches();
-        body.OptimizeBranches();
-        return body;
+        return code;
     }
 
     private static IMethod StringIsNullOrEmpty(ModuleDefMD module)
@@ -222,26 +224,18 @@ public static class RowAvatarOwnerPatch
     }
 
     private static void RewriteRowAvatarSite(
-        RowAvatarSite site, MethodDef ownerMethod, MethodDef isOnlineRanking)
+        Weaver weaver, RowAvatarSite site, MethodDef ownerMethod, MethodDef isOnlineRanking)
     {
-        CilBody body = site.Method.Body;
-        IList<Instruction> code = body.Instructions;
-        body.SimplifyBranches();
-
-        Local owner = body.Variables.Add(new Local(site.UserField.FieldType, "avatarOwner"));
-        Instruction skipTarget = (Instruction)code[site.StartIndex + 1].Operand;
-        Instruction oldStart = code[site.StartIndex];
-
-        ReplaceUserLoads(site, code, owner);
-        List<Instruction> ownerCheck =
-            BuildOwnerCheck(site, ownerMethod, isOnlineRanking, owner, skipTarget);
-        RemoveIdCheck(body, site.StartIndex, oldStart, ownerCheck[0]);
-        for (int offset = 0; offset < ownerCheck.Count; offset++)
+        WovenMethod code = weaver.Into(site.Method);
+        Local owner = code.AddLocal(site.UserField.FieldType, "avatarOwner");
+        Instruction skipTarget = (Instruction)site.IdCheck[1].Operand;
+        foreach (Instruction load in site.UserLoads)
         {
-            code.Insert(site.StartIndex + offset, ownerCheck[offset]);
+            Instruction readUser = code.Next(load);
+            code.Rewrite(load, OpCodes.Ldloc, owner);
+            code.Rewrite(readUser, OpCodes.Nop, null);
         }
-
-        body.OptimizeBranches();
+        code.Replace(site.IdCheck, BuildOwnerCheck(site, ownerMethod, isOnlineRanking, owner, skipTarget));
     }
 
     private static List<Instruction> BuildOwnerCheck(
@@ -266,53 +260,23 @@ public static class RowAvatarOwnerPatch
         };
     }
 
-    private static void ReplaceUserLoads(RowAvatarSite site, IList<Instruction> code, Local owner)
+    private static IReadOnlyList<Instruction> FindUserLoads(
+        IList<Instruction> body, int start, int end, FieldDef userField)
     {
-        int replaced = 0;
-        for (int index = site.StartIndex + 10; index < site.SetAvatarIndex; index++)
-        {
-            bool loadsRowUser = code[index].OpCode == OpCodes.Ldarg_1
-                && code[index + 1].OpCode == OpCodes.Ldfld
-                && code[index + 1].Operand == site.UserField;
-            if (loadsRowUser)
-            {
-                code[index].OpCode = OpCodes.Ldloc;
-                code[index].Operand = owner;
-                code[index + 1].OpCode = OpCodes.Nop;
-                code[index + 1].Operand = null;
-                replaced++;
-            }
-        }
-        if (replaced != 2)
-        {
-            throw new PatchException($"Expected 2 row user loads, found {replaced}.");
-        }
-    }
-
-    private static void RemoveIdCheck(CilBody body, int start, Instruction oldStart, Instruction newStart)
-    {
-        List<Instruction> removed = body.Instructions.Skip(start).Take(10).ToList();
-        foreach (Instruction instruction in body.Instructions)
-        {
-            if (instruction.Operand == oldStart)
-            {
-                instruction.Operand = newStart;
-            }
-            else if (instruction.Operand is Instruction target && removed.Contains(target))
-            {
-                throw new PatchException("A branch jumps into the middle of the id check.");
-            }
-        }
-        for (int count = 0; count < removed.Count; count++)
-        {
-            body.Instructions.RemoveAt(start);
-        }
+        Instruction[] loads = Enumerable.Range(start, end - start)
+            .Where(index => body[index].OpCode == OpCodes.Ldarg_1)
+            .Where(index => body[index + 1].OpCode == OpCodes.Ldfld && body[index + 1].Operand == userField)
+            .Select(index => body[index])
+            .ToArray();
+        return loads.Length == 2
+            ? loads
+            : throw new PatchException($"Expected 2 row user loads, found {loads.Length}.");
     }
 
     private sealed record RowAvatarSite(
         MethodDef Method,
-        int StartIndex,
-        int SetAvatarIndex,
+        IReadOnlyList<Instruction> IdCheck,
+        IReadOnlyList<Instruction> UserLoads,
         FieldDef UserField,
         FieldDef IdField,
         FieldDef LocalUserField,

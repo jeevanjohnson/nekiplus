@@ -19,11 +19,8 @@ public sealed class SongSelectParts
     public required IField RankingSetting { get; init; }
     public required IMethod RankingSettingGet { get; init; }
     public required ITypeDefOrRef RankingEnum { get; init; }
-    public required int FillStart { get; init; }
-    public required int FillEnd { get; init; }
-    public required int TopAdded { get; init; }
-    public required int SelectedModsAdded { get; init; }
-    public required int ShownRankingRead { get; init; }
+    public required Instruction FillStart { get; init; }
+    public required IReadOnlyList<Instruction> Fill { get; init; }
 
     public static SongSelectParts Find(ModuleDefMD module)
     {
@@ -42,6 +39,7 @@ public sealed class SongSelectParts
         IMethod settingGet = (IMethod)body[select - 3].Operand;
         ITypeDefOrRef rankingEnum = (ITypeDefOrRef)body[select - 2].Operand;
         MethodDef picked = FindPickHandler(body, select);
+        int fillStart = FindFillStart(body, dropdown, localPpLabel);
 
         return new SongSelectParts
         {
@@ -57,11 +55,8 @@ public sealed class SongSelectParts
             RankingSetting = setting,
             RankingSettingGet = settingGet,
             RankingEnum = rankingEnum,
-            FillStart = FindFillStart(body, dropdown, localPpLabel),
-            FillEnd = select + 1,
-            TopAdded = IndexOfAddedRanking(body, add, rankingEnum, OnlineRanking.Top),
-            SelectedModsAdded = IndexOfAddedRanking(body, add, rankingEnum, OnlineRanking.SelectedMods),
-            ShownRankingRead = select - 3,
+            FillStart = body[fillStart],
+            Fill = body.Skip(fillStart + 1).Take(select + 1 - fillStart).ToArray(),
         };
     }
 
@@ -119,16 +114,6 @@ public sealed class SongSelectParts
         throw new PatchException("The start of the ranking dropdown fill was not found.");
     }
 
-    private static int IndexOfAddedRanking(IList<Instruction> body, IMethod add, ITypeDefOrRef rankingEnum, int value)
-    {
-        IEnumerable<int> matches = Enumerable.Range(2, body.Count - 3)
-            .Where(index => body[index].OpCode == OpCodes.Callvirt && body[index].Operand == add)
-            .Where(index => body[index - 1].OpCode == OpCodes.Box && body[index - 1].Operand == rankingEnum)
-            .Where(index => body[index - 2].IsLdcI4() && body[index - 2].GetLdcI4Value() == value)
-            .Select(index => index + 1);
-        return ModuleSearch.Single(matches, $"dropdown entry {value}");
-    }
-
     private static MethodDef FindPickHandler(IList<Instruction> body, int select)
     {
         Instruction? handler = body.Skip(select)
@@ -181,10 +166,4 @@ public sealed class SongSelectParts
             .Where(method => LeaderboardParts.StoredOnlineScores(method) != null);
         return ModuleSearch.Single(candidates, "leaderboard refresh");
     }
-}
-
-public static class OnlineRanking
-{
-    public const int Top = 1;
-    public const int SelectedMods = 2;
 }

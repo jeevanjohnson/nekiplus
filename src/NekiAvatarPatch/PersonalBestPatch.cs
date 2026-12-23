@@ -10,7 +10,7 @@ public static class PersonalBestPatch
     public const string LocalPpName = "NekiPlusLocalPp";
 
     public static void Apply(
-        ModuleDefMD module,
+        Weaver weaver,
         RuntimeCalls runtime,
         SongSelectParts songSelect,
         LeaderboardParts leaderboard,
@@ -19,35 +19,35 @@ public static class PersonalBestPatch
         FieldDef ppByScoreId,
         Instruction arranged)
     {
-        KeepLocalScores(runtime, best);
-        RefreshWhenLocalPpIsReady(runtime, leaderboard, best, rankingByPp);
+        KeepLocalScores(weaver, runtime, best);
+        RefreshWhenLocalPpIsReady(weaver, runtime, leaderboard, best, rankingByPp);
 
         FieldDef shownBest = new FieldDefUser(
             ShownBestName,
             new FieldSig(leaderboard.ScoreType.ToTypeSig()),
             FieldAttributes.Private);
         songSelect.SongSelect.Fields.Add(shownBest);
-        MethodDef localPp = AddLocalPp(songSelect, leaderboard, best);
+        MethodDef localPp = AddLocalPp(weaver, songSelect, leaderboard, best);
 
-        IList<Instruction> refresh = songSelect.Refresh.Body.Instructions;
-        List<Instruction> show = ShowBest(module, runtime, leaderboard, best, ppByScoreId, localPp);
+        List<Instruction> show = ShowBest(weaver.Module, runtime, leaderboard, best, ppByScoreId, localPp);
         show.AddRange(PpOrderPatch.PpOrderInputs(songSelect, leaderboard, rankingByPp));
-        show.Add(Instruction.Create(OpCodes.Call, RuntimeCalls.ForType(runtime.PersonalBestShow, leaderboard.ScoreType)));
+        IMethod showBest = RuntimeCalls.ForType(runtime.PersonalBestShow, leaderboard.ScoreType.ToTypeSig());
+        show.Add(Instruction.Create(OpCodes.Call, showBest));
         show.Add(Instruction.Create(OpCodes.Stfld, shownBest));
-        RankingDropdownPatch.InsertAfter(refresh, arranged, show);
+        weaver.Into(songSelect.Refresh).After(arranged, Jumps.SkipNewCode, show);
 
-        DrawShownBest(best, shownBest);
+        DrawShownBest(weaver.Into(songSelect.Refresh), best, shownBest);
     }
 
-    private static void KeepLocalScores(RuntimeCalls runtime, PersonalBestParts best)
+    private static void KeepLocalScores(Weaver weaver, RuntimeCalls runtime, PersonalBestParts best)
     {
-        IList<Instruction> body = best.PickBest.Body.Instructions;
-        RankingDropdownPatch.InsertBeforeTarget(body, body[0], new[]
+        WovenMethod pick = weaver.Into(best.PickBest);
+        pick.Before(pick.First, Jumps.RunNewCode, new[]
         {
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Call, runtime.PoolClear),
         });
-        RankingDropdownPatch.InsertBeforeTarget(body, best.ScorePassed, new[]
+        pick.Before(best.ScorePassed, Jumps.RunNewCode, new[]
         {
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldloc, best.PassedScore),
@@ -57,15 +57,16 @@ public static class PersonalBestPatch
 
     // neki recalculates the board when a local pp is ready only on Local Ranking (pp); pp boards need it too.
     private static void RefreshWhenLocalPpIsReady(
+        Weaver weaver,
         RuntimeCalls runtime,
         LeaderboardParts leaderboard,
         PersonalBestParts best,
         NekiSetting rankingByPp)
     {
-        IList<Instruction> body = best.LocalPpReady.Body.Instructions;
-        Instruction check = best.LocalPerformanceCheck;
-        Instruction branch = body[body.IndexOf(check) + 1];
-        RankingDropdownPatch.ReplaceKeepingBranches(body, check, new[]
+        WovenMethod ready = weaver.Into(best.LocalPpReady);
+        Instruction branch = ready.Next(best.LocalPerformanceCheck);
+        ready.Rewrite(branch, OpCodes.Brfalse, branch.Operand);
+        ready.Replace(new[] { best.LocalPerformanceCheck }, new[]
         {
             Instruction.Create(OpCodes.Ldsfld, rankingByPp.Field),
             Instruction.Create(OpCodes.Call, rankingByPp.Read),
@@ -73,30 +74,28 @@ public static class PersonalBestPatch
             Instruction.Create(OpCodes.Ldfld, leaderboard.MapStatus),
             Instruction.Create(OpCodes.Call, runtime.WantsLocalPp),
         });
-        branch.OpCode = OpCodes.Brfalse;
     }
 
     private static MethodDef AddLocalPp(
+        Weaver weaver,
         SongSelectParts songSelect,
         LeaderboardParts leaderboard,
         PersonalBestParts best)
     {
         MethodSig signature = MethodSig.CreateInstance(best.LocalPp.MethodSig.RetType, leaderboard.ScoreType.ToTypeSig());
-        MethodDef localPp = new MethodDefUser(LocalPpName, signature, MethodAttributes.Private | MethodAttributes.HideBySig)
-        {
-            Body = new CilBody(),
-        };
+        MethodDef localPp = new MethodDefUser(
+            LocalPpName, signature, MethodAttributes.Private | MethodAttributes.HideBySig);
         localPp.ParamDefs.Add(new ParamDefUser("score", 1));
-        IList<Instruction> body = localPp.Body.Instructions;
-        body.Add(Instruction.Create(OpCodes.Ldarg_1));
-        body.Add(Instruction.Create(OpCodes.Call, leaderboard.CurrentMap));
-        body.Add(Instruction.Create(OpCodes.Ldarg_0));
-        body.Add(Instruction.Create(OpCodes.Ldftn, best.LocalPpReady));
-        body.Add(Instruction.Create(OpCodes.Newobj, best.NewAction));
-        body.Add(Instruction.Create(OpCodes.Call, best.LocalPp));
-        body.Add(Instruction.Create(OpCodes.Ret));
-        songSelect.SongSelect.Methods.Add(localPp);
-        return localPp;
+        return weaver.Add(songSelect.SongSelect, localPp, new[]
+        {
+            Instruction.Create(OpCodes.Ldarg_1),
+            Instruction.Create(OpCodes.Call, leaderboard.CurrentMap),
+            Instruction.Create(OpCodes.Ldarg_0),
+            Instruction.Create(OpCodes.Ldftn, best.LocalPpReady),
+            Instruction.Create(OpCodes.Newobj, best.NewAction),
+            Instruction.Create(OpCodes.Call, best.LocalPp),
+            Instruction.Create(OpCodes.Ret),
+        });
     }
 
     private static List<Instruction> ShowBest(
@@ -113,7 +112,7 @@ public static class PersonalBestPatch
             Instruction.Create(OpCodes.Call, leaderboard.CurrentMap),
             Instruction.Create(OpCodes.Ldfld, best.NekiBest),
             Instruction.Create(OpCodes.Call, leaderboard.CurrentMap),
-            Instruction.Create(OpCodes.Call, RuntimeCalls.ForType(runtime.PoolOf, leaderboard.ScoreType)),
+            Instruction.Create(OpCodes.Call, RuntimeCalls.ForType(runtime.PoolOf, leaderboard.ScoreType.ToTypeSig())),
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldfld, leaderboard.ShownScores),
             Instruction.Create(OpCodes.Ldarg_0),
@@ -140,16 +139,15 @@ public static class PersonalBestPatch
     }
 
     // Each "current map's personal best" load under the rows reads the shown best instead.
-    private static void DrawShownBest(PersonalBestParts best, FieldDef shownBest)
+    private static void DrawShownBest(WovenMethod refresh, PersonalBestParts best, FieldDef shownBest)
     {
         foreach (Instruction load in best.BestDrawLoads)
         {
-            load.Operand = shownBest;
+            refresh.Rewrite(load, load.OpCode, shownBest);
         }
         foreach (Instruction mapCall in best.BestDrawMapCalls)
         {
-            mapCall.OpCode = OpCodes.Ldarg_0;
-            mapCall.Operand = null;
+            refresh.Rewrite(mapCall, OpCodes.Ldarg_0, null);
         }
     }
 }

@@ -6,59 +6,50 @@ namespace NekiAvatarPatch;
 // The song select leaderboard's extra rankings: Global (pp) and the four Friend rankings.
 public static class RankingsPatch
 {
-    public static void Apply(ModuleDefMD module, ModuleDefMD runtime)
+    public static void Apply(Weaver weaver)
     {
-        RuntimeCalls calls = RuntimeCalls.Import(module, runtime);
+        ModuleDefMD module = weaver.Module;
+        RuntimeCalls calls = new RuntimeCalls(weaver);
         SongSelectParts songSelect = SongSelectParts.Find(module);
         LeaderboardParts leaderboard = LeaderboardParts.Find(songSelect);
         RowParts row = RowParts.Find(songSelect, leaderboard);
         PersonalBestParts best = PersonalBestParts.Find(songSelect, leaderboard, row);
         OnlineFetchParts fetch = OnlineFetchParts.Find(module);
         FieldDef ppByScoreId = NekiScorePatch.FindPpByScoreId(module);
-        NekiSetting rankingByPp = NekiSetting.Add(module, NekiSetting.RankingByPpKey, startsOn: false);
-        NekiSetting rankingFriends = NekiSetting.Add(module, NekiSetting.RankingFriendsKey, startsOn: false);
-        NekiSetting showScore = NekiSetting.Add(module, NekiSetting.ShowScoreOnPpBoardsKey, startsOn: true);
+        NekiSetting rankingByPp = NekiSetting.Add(weaver, NekiSetting.RankingByPpKey, startsOn: false);
+        NekiSetting rankingFriends = NekiSetting.Add(weaver, NekiSetting.RankingFriendsKey, startsOn: false);
+        NekiSetting showScore = NekiSetting.Add(weaver, NekiSetting.ShowScoreOnPpBoardsKey, startsOn: true);
 
-        NekiScorePatch.Apply(module, runtime, leaderboard, row, best, ppByScoreId);
-        NekiHelpers helpers = NekiHelpersPatch.Apply(module, runtime, fetch, songSelect, best, ppByScoreId);
-        RowTextPatch.Apply(calls, leaderboard, row, showScore);
-        Instruction arranged = PpOrderPatch.Apply(calls, songSelect, leaderboard, rankingByPp, ppByScoreId);
-        PersonalBestPatch.Apply(module, calls, songSelect, leaderboard, best, rankingByPp, ppByScoreId, arranged);
-        LeaderboardNotePatch.Apply(module, calls, songSelect, leaderboard, row, fetch, rankingByPp, rankingFriends);
-        RankingDropdownPatch.Apply(module, calls, songSelect, leaderboard, fetch, rankingByPp, rankingFriends);
-        FetchedRankingPatch.Apply(calls, songSelect, leaderboard, helpers, rankingByPp, rankingFriends);
-        FriendFetchPatch.Apply(module, runtime, fetch, leaderboard, helpers, rankingByPp, rankingFriends);
-        FriendColourPatch.Apply(module, runtime, songSelect, row, helpers, rankingFriends);
-        FriendPanelTypes panel = FriendPanelPatch.Apply(
-            module, runtime, helpers, row);
-        TypeDef profiles = FriendProfilePatch.Apply(module, runtime, helpers);
-        ProfileSwitchPatch.Apply(profiles, fetch, helpers.ReloadLeaderboard);
-        DeletedScoreParts deleted = DeletedScoreParts.Find(leaderboard, best, profiles);
-        DeletedScorePatch.Apply(module, leaderboard, deleted, helpers.ReloadLeaderboard);
-        OptionsPatch.Apply(module, calls, showScore);
-        ScoreLinksPatch.Apply(module, runtime, leaderboard.ScoreType);
-        InGameScoreboardPatch.Apply(module, runtime, songSelect, leaderboard, rankingByPp, showScore, ppByScoreId);
-
-        FixBranchSizes(songSelect.SongSelect);
-        FixBranchSizes(best.PickBest.DeclaringType);
-        FixBranchSizes(rankingByPp.Field.DeclaringType);
-        FixBranchSizes(fetch.Fetch.DeclaringType);
-        FixBranchSizes(fetch.ApiClient);
-        FixBranchSizes(leaderboard.ScoreType);
-        FixBranchSizes(panel.Profile);
-        FixBranchSizes(panel.Profile.BaseType.ResolveTypeDefThrow());
-        FixBranchSizes(panel.Input);
-        FixBranchSizes(profiles);
-        FixBranchSizes(deleted.ScoreStore);
-    }
-
-    // Inserted code can push a short branch out of its range, so every touched body is re-sized.
-    public static void FixBranchSizes(TypeDef type)
-    {
-        foreach (MethodDef method in type.Methods.Where(method => method.HasBody))
-        {
-            method.Body.SimplifyBranches();
-            method.Body.OptimizeBranches();
-        }
+        weaver.Patch("neki scores", () =>
+            NekiScorePatch.Apply(weaver, leaderboard, row, best, ppByScoreId));
+        NekiHelpers helpers = weaver.Patch("neki helpers", () =>
+            NekiHelpersPatch.Apply(weaver, fetch, songSelect, best, ppByScoreId));
+        weaver.Patch("row text", () =>
+            RowTextPatch.Apply(weaver, calls, leaderboard, row, showScore));
+        Instruction arranged = weaver.Patch("pp order", () =>
+            PpOrderPatch.Apply(weaver, calls, songSelect, leaderboard, rankingByPp, ppByScoreId));
+        weaver.Patch("personal best", () => PersonalBestPatch.Apply(
+            weaver, calls, songSelect, leaderboard, best, rankingByPp, ppByScoreId, arranged));
+        weaver.Patch("leaderboard note", () => LeaderboardNotePatch.Apply(
+            weaver, calls, songSelect, leaderboard, row, fetch, rankingByPp, rankingFriends));
+        weaver.Patch("ranking menu", () => RankingDropdownPatch.Apply(
+            weaver, calls, songSelect, leaderboard, fetch, rankingByPp, rankingFriends));
+        weaver.Patch("fetched ranking", () => FetchedRankingPatch.Apply(
+            weaver, calls, songSelect, leaderboard, helpers, rankingByPp, rankingFriends));
+        weaver.Patch("friend fetch", () => FriendFetchPatch.Apply(
+            weaver, fetch, leaderboard, helpers, rankingByPp, rankingFriends));
+        weaver.Patch("friend colour", () =>
+            FriendColourPatch.Apply(weaver, songSelect, row, helpers, rankingFriends));
+        weaver.Patch("friends panel", () => FriendPanelPatch.Apply(weaver, helpers, row));
+        TypeDef profiles = weaver.Patch("friend profiles", () =>
+            FriendProfilePatch.Apply(weaver, helpers));
+        weaver.Patch("profile switch", () =>
+            ProfileSwitchPatch.Apply(weaver, profiles, fetch, helpers.ReloadLeaderboard));
+        weaver.Patch("deleted scores", () => DeletedScorePatch.Apply(
+            weaver, leaderboard, DeletedScoreParts.Find(leaderboard, best, profiles), helpers.ReloadLeaderboard));
+        weaver.Patch("options", () => OptionsPatch.Apply(weaver, calls, showScore));
+        weaver.Patch("score links", () => ScoreLinksPatch.Apply(weaver, leaderboard.ScoreType));
+        weaver.Patch("in-game scoreboard", () => InGameScoreboardPatch.Apply(
+            weaver, songSelect, leaderboard, rankingByPp, showScore, ppByScoreId));
     }
 }

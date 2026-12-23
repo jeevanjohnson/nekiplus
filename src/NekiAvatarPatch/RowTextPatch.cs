@@ -5,13 +5,12 @@ namespace NekiAvatarPatch;
 
 public static class RowTextPatch
 {
-    public static void Apply(RuntimeCalls runtime, LeaderboardParts leaderboard, RowParts row, NekiSetting showScore)
+    public static void Apply(
+        Weaver weaver, RuntimeCalls runtime, LeaderboardParts leaderboard, RowParts row, NekiSetting showScore)
     {
-        IList<Instruction> body = row.DrawRow.Body.Instructions;
-        Instruction scoreLine = body[row.ScoreLineMade];
-        Instruction sideText = body[row.SideTextMade];
-        RankingDropdownPatch.InsertAfter(body, scoreLine, Rewrite(runtime.RowScoreLine, leaderboard, showScore));
-        RankingDropdownPatch.InsertAfter(body, sideText, Rewrite(runtime.RowSideText, leaderboard, showScore));
+        WovenMethod drawRow = weaver.Into(row.DrawRow);
+        drawRow.After(row.ScoreLineMade, Jumps.SkipNewCode, Rewrite(runtime.RowScoreLine, leaderboard, showScore));
+        drawRow.After(row.SideTextMade, Jumps.SkipNewCode, Rewrite(runtime.RowSideText, leaderboard, showScore));
     }
 
     private static List<Instruction> Rewrite(IMethod rewrite, LeaderboardParts leaderboard, NekiSetting showScore)
@@ -23,7 +22,7 @@ public static class RowTextPatch
             Instruction.Create(OpCodes.Ldarg_1),
             Instruction.Create(OpCodes.Ldsfld, showScore.Field),
             Instruction.Create(OpCodes.Call, showScore.Read),
-            Instruction.Create(OpCodes.Call, RuntimeCalls.ForType(rewrite, leaderboard.ScoreType)),
+            Instruction.Create(OpCodes.Call, RuntimeCalls.ForType(rewrite, leaderboard.ScoreType.ToTypeSig())),
         };
     }
 }

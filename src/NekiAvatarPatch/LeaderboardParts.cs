@@ -10,7 +10,7 @@ public sealed class LeaderboardParts
 
     private const int FirstStatusWithOnlineScores = 4;
 
-    public required int ScoresStored { get; init; }
+    public required Instruction ScoresStored { get; init; }
     public required Instruction ListResized { get; init; }
     public required FieldDef ShownScores { get; init; }
     public required IField FetchedScores { get; init; }
@@ -60,7 +60,7 @@ public sealed class LeaderboardParts
 
         return new LeaderboardParts
         {
-            ScoresStored = stored,
+            ScoresStored = body[stored],
             ListResized = body[resized],
             ShownScores = shownScores,
             FetchedScores = (IField)body[stored].Operand,

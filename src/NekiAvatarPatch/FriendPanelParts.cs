@@ -20,19 +20,19 @@ public sealed record FriendPanelParts(
                 && ModuleSearch.LoadsString(method, "Most played")),
             "profile screen constructor");
         TypeDef screen = constructor.DeclaringType;
-        MethodDef refresh = screen.Methods.Single(method =>
+        MethodDef refresh = screen.Methods.Only(method =>
             method.HasBody && ModuleSearch.LoadsString(method,
                 "back to top plays"));
-        MethodDef hint = screen.Methods.Single(method =>
+        MethodDef hint = screen.Methods.Only(method =>
             method.HasBody && method.ReturnType.ElementType == ElementType.String
             && ModuleSearch.LoadsString(method,
                 "Filter, e.g. name  plays>=20"));
-        MethodDef show = screen.Methods.Single(method => method.Name == "Show");
-        FieldDef filter = show.Body.Instructions
+        MethodDef show = screen.Methods.Only(method => method.Name == "Show");
+        FieldDef filter = ModuleSearch.Single(show.Body.Instructions
             .Where(instruction => instruction.OpCode == OpCodes.Stfld)
             .Select(instruction => (FieldDef)instruction.Operand)
             .Where(field => field.DeclaringType == screen)
-            .Distinct().Single();
+            .Distinct(), "profile screen filter");
         IList<Instruction> body = constructor.Body.Instructions;
         List<FieldDef> textFields = body
             .Where(instruction => instruction.OpCode == OpCodes.Stfld)
@@ -42,9 +42,9 @@ public sealed record FriendPanelParts(
             .ToList();
         TypeDef text = textFields[0].FieldType.ToTypeDefOrRef()
             .ResolveTypeDefThrow();
-        MethodDef textConstructor = text.Methods.Single(method =>
+        MethodDef textConstructor = text.Methods.Only(method =>
             method.IsInstanceConstructor && method.MethodSig.Params.Count == 6);
-        MethodDef addRow = screen.Methods.Single(method =>
+        MethodDef addRow = screen.Methods.Only(method =>
             method.HasBody && !method.IsStatic
             && method.MethodSig.Params.Count == 1
             && method.Body.Instructions.Any(instruction =>
@@ -52,25 +52,25 @@ public sealed record FriendPanelParts(
             && method.Body.Instructions.Count < 16
             && method.MethodSig.Params[0].ElementType == ElementType.Class);
         IMethod click = body.Select(instruction => instruction.Operand)
-            .OfType<IMethod>().First(method =>
+            .OfType<IMethod>().FirstMatch(method =>
                 method.MethodSig?.HasThis == true && method.MethodSig.Params.Count == 1
                 && method.MethodSig.Params[0].FullName == "System.EventHandler");
         IField clickable = (IField)body.SkipWhile(instruction =>
                 instruction.OpCode != OpCodes.Stfld
                 || instruction.Operand != textFields[1])
-            .First(instruction => instruction.OpCode == OpCodes.Stfld
+            .FirstMatch(instruction => instruction.OpCode == OpCodes.Stfld
                 && instruction.Operand is IField field
                 && field.FieldSig.Type.ElementType == ElementType.Boolean)
             .Operand;
         FieldDef mostPlayed = hint.Body.Instructions
             .Select(instruction => instruction.Operand).OfType<FieldDef>()
-            .First(field => field.FieldType.ElementType == ElementType.Boolean);
+            .FirstMatch(field => field.FieldType.ElementType == ElementType.Boolean);
         List<FieldDef> stored = body.Where(instruction =>
                 instruction.OpCode == OpCodes.Stfld)
             .Select(instruction => (FieldDef)instruction.Operand).ToList();
-        FieldDef bin = stored.First(field =>
+        FieldDef bin = stored.FirstMatch(field =>
             field.FieldType.ElementType == ElementType.Boolean);
-        FieldDef list = stored.First(field => field.FieldType.ElementType == ElementType.Class
+        FieldDef list = stored.FirstMatch(field => field.FieldType.ElementType == ElementType.Class
             && field != bin
             && !field.FieldType.FullName.StartsWith("System.Collections"));
         string[] names = {
@@ -97,32 +97,32 @@ public sealed record FriendPanelParts(
         for (TypeDef? type = text; type != null;
             type = type.BaseType?.ResolveTypeDef()) parents.Add(type);
         FieldDef origin = parents.SelectMany(type => type.Fields)
-            .Single(field => field.FieldType.ToTypeDefOrRef()
+            .Only(field => field.FieldType.ToTypeDefOrRef()
                 ?.ResolveTypeDef()?.Fields.Any(value =>
                     value.Name == "TopRight") == true);
         TypeDef origins = origin.FieldType.ToTypeDefOrRef()
             .ResolveTypeDefThrow();
-        FieldDef right = origins.Fields.Single(field => field.Name == "TopRight");
+        FieldDef right = origins.Fields.Only(field => field.Name == "TopRight");
         TypeDef sprite = origin.DeclaringType;
-        MethodDef spriteConstructor = sprite.Methods.Single(method =>
+        MethodDef spriteConstructor = sprite.Methods.Only(method =>
             method.IsInstanceConstructor && method.MethodSig.Params.Count == 9);
         IField position = spriteConstructor.Body.Instructions
             .Where(instruction => instruction.OpCode == OpCodes.Stfld)
             .Select(instruction => (IField)instruction.Operand)
-            .First(field => field.FieldSig.Type.FullName ==
+            .FirstMatch(field => field.FieldSig.Type.FullName ==
                 textConstructor.MethodSig.Params[2].FullName);
         TypeDef scroll = list.FieldType.ToTypeDefOrRef().ResolveTypeDefThrow();
-        MethodDef resize = scroll.Methods.Single(method =>
+        MethodDef resize = scroll.Methods.Only(method =>
             method.HasBody && method.MethodSig.Params.Count == 1
             && method.MethodSig.Params[0].FullName == position.FieldSig.Type.FullName
             && method.Body.Instructions.Count < 12
             && method.Body.Instructions.Any(instruction =>
                 instruction.OpCode == OpCodes.Stfld));
-        MethodDef dispose = screen.Methods.Single(method => method.Name == "Dispose");
+        MethodDef dispose = screen.Methods.Only(method => method.Name == "Dispose");
         FieldDef closed = dispose.Body.Instructions
             .Where(instruction => instruction.OpCode == OpCodes.Stfld)
             .Select(instruction => (FieldDef)instruction.Operand)
-            .First(field => field.FieldType.ElementType == ElementType.Boolean);
+            .Only(field => field.FieldType.ElementType == ElementType.Boolean);
         return new[] {
             origin.Name.String, Convert.ToString(right.Constant.Value)!,
             position.Name.String, resize.Name.String, closed.Name.String,
@@ -134,6 +134,6 @@ public sealed record FriendPanelParts(
         return (FieldDef)body.SkipWhile(instruction =>
                 instruction.OpCode != OpCodes.Ldstr
                 || (string)instruction.Operand != text)
-            .First(instruction => instruction.OpCode == OpCodes.Stfld).Operand;
+            .FirstMatch(instruction => instruction.OpCode == OpCodes.Stfld).Operand;
     }
 }

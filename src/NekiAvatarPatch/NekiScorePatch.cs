@@ -20,26 +20,26 @@ public static class NekiScorePatch
     }
 
     public static void Apply(
-        ModuleDefMD module,
-        ModuleDefMD runtime,
+        Weaver weaver,
         LeaderboardParts leaderboard,
         RowParts row,
         PersonalBestParts best,
         FieldDef ppByScoreId)
     {
+        ModuleDefMD module = weaver.Module;
         TypeDef score = leaderboard.ScoreType;
-        TypeDef contract = GameRuntime.Type(runtime, InterfaceName);
+        TypeDef contract = weaver.RuntimeType(InterfaceName);
         ITypeDefOrRef importedContract = module.Import(contract);
         score.Interfaces.Add(new InterfaceImplUser(importedContract));
 
         IField onlineId = FindOnlineId(module, ppByScoreId, score);
-        score.Methods.Add(Getter("get_OnlineId", module.CorLibTypes.Int64, LoadField(onlineId)));
-        score.Methods.Add(Getter("get_Points", module.CorLibTypes.Int64, ReadPoints(score)));
-        score.Methods.Add(Getter("get_Combo", module.CorLibTypes.Int32, LoadField(row.ComboOfScore)));
-        score.Methods.Add(Getter("get_Player", module.CorLibTypes.String, LoadField(best.PlayerOfScore)));
-        score.Methods.Add(Getter("get_PlayerId", module.CorLibTypes.Int64, ReadPlayerId(row)));
-        score.Methods.Add(Getter("get_Mode", module.CorLibTypes.Int32, LoadField(FindMode(score))));
-        score.Methods.Add(CopyAtRank(module, score, importedContract, leaderboard.RankOfScore));
+        AddGetter(weaver, score, "get_OnlineId", module.CorLibTypes.Int64, LoadField(onlineId));
+        AddGetter(weaver, score, "get_Points", module.CorLibTypes.Int64, ReadPoints(score));
+        AddGetter(weaver, score, "get_Combo", module.CorLibTypes.Int32, LoadField(row.ComboOfScore));
+        AddGetter(weaver, score, "get_Player", module.CorLibTypes.String, LoadField(best.PlayerOfScore));
+        AddGetter(weaver, score, "get_PlayerId", module.CorLibTypes.Int64, ReadPlayerId(row));
+        AddGetter(weaver, score, "get_Mode", module.CorLibTypes.Int32, LoadField(FindMode(score)));
+        AddCopyAtRank(weaver, score, importedContract, leaderboard.RankOfScore);
     }
 
     private static bool LogsOnlineRanking(MethodDef method)
@@ -101,16 +101,12 @@ public static class NekiScorePatch
             && IsPpLookup(method.DeclaringType.ToTypeSig());
     }
 
-    private static MethodDef Getter(string name, TypeSig returnType, IList<Instruction> body)
+    private static void AddGetter(
+        Weaver weaver, TypeDef score, string name, TypeSig returnType, IEnumerable<Instruction> body)
     {
         MethodDef getter = NewInterfaceMethod(name, MethodSig.CreateInstance(returnType));
         getter.Attributes |= MethodAttributes.SpecialName;
-        foreach (Instruction instruction in body)
-        {
-            getter.Body.Instructions.Add(instruction);
-        }
-        getter.Body.Instructions.Add(Instruction.Create(OpCodes.Ret));
-        return getter;
+        weaver.Add(score, getter, body.Append(Instruction.Create(OpCodes.Ret)));
     }
 
     private static IList<Instruction> LoadField(IField field)
@@ -153,29 +149,30 @@ public static class NekiScorePatch
         };
     }
 
-    private static MethodDef CopyAtRank(ModuleDefMD module, TypeDef score, ITypeDefOrRef contract, IField rank)
+    private static void AddCopyAtRank(Weaver weaver, TypeDef score, ITypeDefOrRef contract, IField rank)
     {
         MethodDef clone = ModuleSearch.Single(
             score.Methods.Where(method => method.Name == "Clone" && method.MethodSig.Params.Count == 0),
             "score Clone");
-        MethodSig signature = MethodSig.CreateInstance(contract.ToTypeSig(), module.CorLibTypes.Int32);
+        MethodSig signature = MethodSig.CreateInstance(contract.ToTypeSig(), weaver.Module.CorLibTypes.Int32);
         MethodDef copy = NewInterfaceMethod("CopyAtRank", signature);
         copy.ParamDefs.Add(new ParamDefUser("rank", 1));
-        IList<Instruction> body = copy.Body.Instructions;
-        body.Add(Instruction.Create(OpCodes.Ldarg_0));
-        body.Add(Instruction.Create(OpCodes.Callvirt, clone));
-        body.Add(Instruction.Create(OpCodes.Castclass, score));
-        body.Add(Instruction.Create(OpCodes.Dup));
-        body.Add(Instruction.Create(OpCodes.Ldarg_1));
-        body.Add(Instruction.Create(OpCodes.Stfld, rank));
-        body.Add(Instruction.Create(OpCodes.Ret));
-        return copy;
+        weaver.Add(score, copy, new[]
+        {
+            Instruction.Create(OpCodes.Ldarg_0),
+            Instruction.Create(OpCodes.Callvirt, clone),
+            Instruction.Create(OpCodes.Castclass, score),
+            Instruction.Create(OpCodes.Dup),
+            Instruction.Create(OpCodes.Ldarg_1),
+            Instruction.Create(OpCodes.Stfld, rank),
+            Instruction.Create(OpCodes.Ret),
+        });
     }
 
     private static MethodDef NewInterfaceMethod(string name, MethodSig signature)
     {
         MethodAttributes attributes = MethodAttributes.Public | MethodAttributes.Virtual
             | MethodAttributes.Final | MethodAttributes.NewSlot | MethodAttributes.HideBySig;
-        return new MethodDefUser(name, signature, attributes) { Body = new CilBody() };
+        return new MethodDefUser(name, signature, attributes);
     }
 }

@@ -23,20 +23,19 @@ public static class NekiHelpersPatch
     private const string ProfileStoreFile = "neki.profile";
 
     public static NekiHelpers Apply(
-        ModuleDefMD module,
-        ModuleDefMD runtime,
+        Weaver weaver,
         OnlineFetchParts fetch,
         SongSelectParts songSelect,
         PersonalBestParts best,
         FieldDef ppByScoreId)
     {
         TypeDef home = fetch.Fetch.DeclaringType;
-        MethodDef redraw = AddRefresh(module, songSelect, best, RedrawName, OpCodes.Ldc_I4_1);
+        MethodDef redraw = AddRefresh(weaver, songSelect, best, RedrawName, OpCodes.Ldc_I4_1);
         return new NekiHelpers(
-            AddCalls(module, runtime, fetch, redraw, ppByScoreId),
-            AddProfile(module, fetch, home),
-            AddProfileStore(module, fetch, home),
-            AddRefresh(module, songSelect, best, ReloadName, OpCodes.Ldc_I4_0));
+            AddCalls(weaver, fetch, redraw, ppByScoreId),
+            AddProfile(weaver, fetch, home),
+            AddProfileStore(weaver, fetch, home),
+            AddRefresh(weaver, songSelect, best, ReloadName, OpCodes.Ldc_I4_0));
     }
 
     private static MethodDef NewStatic(string name, MethodSig signature)
@@ -45,21 +44,12 @@ public static class NekiHelpersPatch
         return new MethodDefUser(name, signature, attributes) { Body = new CilBody { InitLocals = true } };
     }
 
-    private static MethodDef Add(TypeDef home, MethodDef method, IEnumerable<Instruction> instructions)
-    {
-        foreach (Instruction instruction in instructions)
-        {
-            method.Body.Instructions.Add(instruction);
-        }
-        home.Methods.Add(method);
-        return method;
-    }
-
     // Friend requests go through neki's own client and share its token, but skip its one-a-second gate:
     // the runtime paces them itself, several at once.
-    private static MethodDef AddApiGet(ModuleDefMD module, OnlineFetchParts fetch)
+    private static MethodDef AddApiGet(Weaver weaver, OnlineFetchParts fetch)
     {
-        FieldDef skipGate = AddSkipGate(module, fetch);
+        ModuleDefMD module = weaver.Module;
+        FieldDef skipGate = AddSkipGate(weaver, fetch);
         MethodSig signature = MethodSig.CreateStatic(module.CorLibTypes.String, module.CorLibTypes.String);
         MethodDef get = NewStatic(ApiGetName, signature);
         Local answer = new Local(module.CorLibTypes.String);
@@ -67,7 +57,7 @@ public static class NekiHelpersPatch
         Instruction tryStart = Instruction.Create(OpCodes.Ldarg_0);
         Instruction finallyStart = Instruction.Create(OpCodes.Ldc_I4_0);
         Instruction end = Instruction.Create(OpCodes.Ldloc, answer);
-        Add(fetch.ApiClient, get, new[]
+        weaver.Add(fetch.ApiClient, get, new[]
         {
             Instruction.Create(OpCodes.Ldc_I4_1),
             Instruction.Create(OpCodes.Stsfld, skipGate),
@@ -93,8 +83,9 @@ public static class NekiHelpersPatch
     }
 
     // A per-thread flag, so neki's own requests on other threads still wait at the gate.
-    private static FieldDef AddSkipGate(ModuleDefMD module, OnlineFetchParts fetch)
+    private static FieldDef AddSkipGate(Weaver weaver, OnlineFetchParts fetch)
     {
+        ModuleDefMD module = weaver.Module;
         FieldDef skipGate = new FieldDefUser(
             "NekiPlusSkipGate",
             new FieldSig(module.CorLibTypes.Boolean),
@@ -105,10 +96,10 @@ public static class NekiHelpersPatch
         skipGate.CustomAttributes.Add(new CustomAttribute(constructor));
         fetch.ApiClient.Fields.Add(skipGate);
 
-        IList<Instruction> body = fetch.ApiGet.Body.Instructions;
+        WovenMethod get = weaver.Into(fetch.ApiGet);
         Instruction gateCall = FindGateCall(fetch);
-        Instruction afterGate = body[body.IndexOf(gateCall) + 1];
-        RankingDropdownPatch.InsertBeforeTarget(body, gateCall, new[]
+        Instruction afterGate = get.Next(gateCall);
+        get.Before(gateCall, Jumps.RunNewCode, new[]
         {
             Instruction.Create(OpCodes.Ldsfld, skipGate),
             Instruction.Create(OpCodes.Brtrue, afterGate),
@@ -127,13 +118,14 @@ public static class NekiHelpersPatch
         return ModuleSearch.Single(matches, "osu! API request gate");
     }
 
-    private static MethodDef AddReadAnswer(ModuleDefMD module, OnlineFetchParts fetch, TypeDef home)
+    private static MethodDef AddReadAnswer(Weaver weaver, OnlineFetchParts fetch, TypeDef home)
     {
+        ModuleDefMD module = weaver.Module;
         TypeSig lines = fetch.ReadAnswer.MethodSig.RetType;
         MethodDef read = NewStatic("NekiPlusReadAnswer", MethodSig.CreateStatic(lines, module.CorLibTypes.String));
         Local total = new Local(module.CorLibTypes.Int32);
         read.Body.Variables.Add(total);
-        return Add(home, read, new[]
+        return weaver.Add(home, read, new[]
         {
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldloca, total),
@@ -142,11 +134,12 @@ public static class NekiHelpersPatch
         });
     }
 
-    private static MethodDef AddModNames(ModuleDefMD module, OnlineFetchParts fetch, TypeDef home)
+    private static MethodDef AddModNames(Weaver weaver, OnlineFetchParts fetch, TypeDef home)
     {
+        ModuleDefMD module = weaver.Module;
         TypeSig names = fetch.ModNames.MethodSig.RetType;
         MethodSig signature = MethodSig.CreateStatic(names, module.CorLibTypes.Int32);
-        return Add(home, NewStatic("NekiPlusModNames", signature), new[]
+        return weaver.Add(home, NewStatic("NekiPlusModNames", signature), new[]
         {
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Call, fetch.ModNames),
@@ -154,13 +147,14 @@ public static class NekiHelpersPatch
         });
     }
 
-    private static MethodDef AddOnGameThread(ModuleDefMD module, OnlineFetchParts fetch, TypeDef home)
+    private static MethodDef AddOnGameThread(Weaver weaver, OnlineFetchParts fetch, TypeDef home)
     {
+        ModuleDefMD module = weaver.Module;
         TypeSig action = ActionSig(module);
         MethodSig signature = MethodSig.CreateStatic(module.CorLibTypes.Void, action);
         IMethod invoke = new MemberRefUser(
             module, "Invoke", MethodSig.CreateInstance(module.CorLibTypes.Void), action.ToTypeDefOrRef());
-        return Add(home, NewStatic("NekiPlusOnGameThread", signature), new[]
+        return weaver.Add(home, NewStatic("NekiPlusOnGameThread", signature), new[]
         {
             Instruction.Create(OpCodes.Ldsfld, fetch.Scheduler),
             Instruction.Create(OpCodes.Ldarg_0),
@@ -174,10 +168,11 @@ public static class NekiHelpersPatch
         });
     }
 
-    private static MethodDef AddProfile(ModuleDefMD module, OnlineFetchParts fetch, TypeDef home)
+    private static MethodDef AddProfile(Weaver weaver, OnlineFetchParts fetch, TypeDef home)
     {
+        ModuleDefMD module = weaver.Module;
         MethodSig signature = MethodSig.CreateStatic(module.CorLibTypes.String);
-        return Add(home, NewStatic(ProfileName, signature), new[]
+        return weaver.Add(home, NewStatic(ProfileName, signature), new[]
         {
             Instruction.Create(OpCodes.Ldsfld, fetch.UsernameSetting),
             Instruction.Create(OpCodes.Callvirt, fetch.UsernameRead),
@@ -185,10 +180,11 @@ public static class NekiHelpersPatch
         });
     }
 
-    private static MethodDef AddProfileStore(ModuleDefMD module, OnlineFetchParts fetch, TypeDef home)
+    private static MethodDef AddProfileStore(Weaver weaver, OnlineFetchParts fetch, TypeDef home)
     {
+        ModuleDefMD module = weaver.Module;
         MethodSig signature = MethodSig.CreateStatic(module.CorLibTypes.String);
-        return Add(home, NewStatic(ProfileStoreName, signature), new[]
+        return weaver.Add(home, NewStatic(ProfileStoreName, signature), new[]
         {
             Instruction.Create(OpCodes.Ldstr, ProfileStoreFile),
             Instruction.Create(OpCodes.Call, fetch.DataFilePath),
@@ -199,16 +195,17 @@ public static class NekiHelpersPatch
     // Redraw shows the scores neki has, for answers that arrive when neki no longer waits for them.
     // Reload also asks online again when neki has none.
     private static MethodDef AddRefresh(
-        ModuleDefMD module,
+        Weaver weaver,
         SongSelectParts songSelect,
         PersonalBestParts best,
         string name,
         OpCode onlyKeptScores)
     {
+        ModuleDefMD module = weaver.Module;
         TypeDef songSelectType = songSelect.SongSelect;
         MethodDef refresh = NewStatic(name, MethodSig.CreateStatic(module.CorLibTypes.Void));
         Instruction notShown = Instruction.Create(OpCodes.Pop);
-        return Add(songSelectType, refresh, new[]
+        return weaver.Add(songSelectType, refresh, new[]
         {
             Instruction.Create(OpCodes.Ldsfld, CurrentScreen(best)),
             Instruction.Create(OpCodes.Isinst, songSelectType),
@@ -233,19 +230,19 @@ public static class NekiHelpersPatch
     }
 
     private static MethodDef AddCalls(
-        ModuleDefMD module,
-        ModuleDefMD runtime,
+        Weaver weaver,
         OnlineFetchParts fetch,
         MethodDef redraw,
         FieldDef ppByScoreId)
     {
-        IMethod newCalls = GameRuntime.Method(module, runtime, "NekiCalls", ".ctor");
+        ModuleDefMD module = weaver.Module;
+        IMethod newCalls = weaver.Runtime("NekiCalls", ".ctor");
         MethodSig signature = MethodSig.CreateStatic(newCalls.DeclaringType.ToTypeSig());
         TypeDef home = fetch.Fetch.DeclaringType;
-        MethodDef apiGet = AddApiGet(module, fetch);
-        MethodDef read = AddReadAnswer(module, fetch, home);
-        MethodDef modNames = AddModNames(module, fetch, home);
-        MethodDef onGameThread = AddOnGameThread(module, fetch, home);
+        MethodDef apiGet = AddApiGet(weaver, fetch);
+        MethodDef read = AddReadAnswer(weaver, fetch, home);
+        MethodDef modNames = AddModNames(weaver, fetch, home);
+        MethodDef onGameThread = AddOnGameThread(weaver, fetch, home);
         IList<TypeSig> parameters = newCalls.MethodSig.Params;
 
         List<Instruction> body = new List<Instruction>();
@@ -257,7 +254,7 @@ public static class NekiHelpersPatch
         body.Add(Instruction.Create(OpCodes.Ldsfld, ppByScoreId));
         body.Add(Instruction.Create(OpCodes.Newobj, newCalls));
         body.Add(Instruction.Create(OpCodes.Ret));
-        return Add(home, NewStatic(CallsName, signature), body);
+        return weaver.Add(home, NewStatic(CallsName, signature), body);
     }
 
     private static IEnumerable<Instruction> NewDelegate(ModuleDefMD module, MethodDef target, TypeSig delegateType)

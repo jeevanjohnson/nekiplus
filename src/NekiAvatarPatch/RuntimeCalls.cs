@@ -4,38 +4,38 @@ namespace NekiAvatarPatch;
 
 public sealed class RuntimeCalls
 {
-    private RuntimeCalls(ModuleDefMD module, ModuleDefMD runtime)
+    public RuntimeCalls(Weaver weaver)
     {
-        Pick = GameRuntime.Method(module, runtime, "RankingChoice", "Pick");
-        IsPp = GameRuntime.Method(module, runtime, "RankingChoice", "IsPp");
-        IsFriend = GameRuntime.Method(module, runtime, "RankingChoice", "IsFriend");
-        OnlyResorts = GameRuntime.Method(module, runtime, "RankingChoice", "OnlyResorts");
-        FetchedAs = GameRuntime.Method(module, runtime, "RankingChoice", "FetchedAs");
-        ProfileTag = GameRuntime.Method(module, runtime, "ProfileBoards", "Tag");
-        MenuVisible = GameRuntime.Method(module, runtime, "RankingMenu", "Visible");
-        HasLeaderboard = GameRuntime.Method(module, runtime, "MapStatus", "HasLeaderboard");
-        MenuOffline = GameRuntime.Method(module, runtime, "RankingMenu", "Offline");
-        MenuScope = GameRuntime.Method(module, runtime, "RankingMenu", "Scope");
-        MenuScopeOf = GameRuntime.Method(module, runtime, "RankingMenu", "ScopeOf");
-        MenuSort = GameRuntime.Method(module, runtime, "RankingMenu", "Sort");
-        MenuCombine = GameRuntime.Method(module, runtime, "RankingMenu", "Combine");
-        MenuOffersPp = GameRuntime.Method(module, runtime, "RankingMenu", "OffersPp");
-        MenuOffersMods = GameRuntime.Method(module, runtime, "RankingMenu", "OffersMods");
-        MenuOffersPpMods = GameRuntime.Method(module, runtime, "RankingMenu", "OffersPpMods");
-        Base = GameRuntime.Method(module, runtime, "RankingChoice", "Base");
-        Shown = GameRuntime.Method(module, runtime, "RankingChoice", "Shown");
-        GivesPp = GameRuntime.Method(module, runtime, "MapStatus", "GivesPp");
-        PpOrderArrange = GameRuntime.Method(module, runtime, "PpOrder", "Arrange");
-        NoteUnderRows = GameRuntime.Method(module, runtime, "LeaderboardNote", "UnderRows");
-        NoteWhenEmpty = GameRuntime.Method(module, runtime, "LeaderboardNote", "WhenEmpty");
-        RowScoreLine = GameRuntime.Method(module, runtime, "RowText", "ScoreLine");
-        RowSideText = GameRuntime.Method(module, runtime, "RowText", "SideText");
-        SectionsWithLast = GameRuntime.Method(module, runtime, "Sections", "WithLast");
-        PoolClear = GameRuntime.Method(module, runtime, "PersonalBestPool", "Clear");
-        PoolAdd = GameRuntime.Method(module, runtime, "PersonalBestPool", "Add");
-        PoolOf = GameRuntime.Method(module, runtime, "PersonalBestPool", "Of");
-        PersonalBestShow = GameRuntime.Method(module, runtime, "PersonalBest", "Show");
-        WantsLocalPp = GameRuntime.Method(module, runtime, "PersonalBest", "WantsLocalPp");
+        Pick = weaver.Runtime("RankingChoice", "Pick");
+        IsPp = weaver.Runtime("RankingChoice", "IsPp");
+        IsFriend = weaver.Runtime("RankingChoice", "IsFriend");
+        OnlyResorts = weaver.Runtime("RankingChoice", "OnlyResorts");
+        FetchedAs = weaver.Runtime("RankingChoice", "FetchedAs");
+        ProfileTag = weaver.Runtime("ProfileBoards", "Tag");
+        MenuVisible = weaver.Runtime("RankingMenu", "Visible");
+        HasLeaderboard = weaver.Runtime("MapStatus", "HasLeaderboard");
+        MenuOffline = weaver.Runtime("RankingMenu", "Offline");
+        MenuScope = weaver.Runtime("RankingMenu", "Scope");
+        MenuScopeOf = weaver.Runtime("RankingMenu", "ScopeOf");
+        MenuSort = weaver.Runtime("RankingMenu", "Sort");
+        MenuCombine = weaver.Runtime("RankingMenu", "Combine");
+        MenuOffersPp = weaver.Runtime("RankingMenu", "OffersPp");
+        MenuOffersMods = weaver.Runtime("RankingMenu", "OffersMods");
+        MenuOffersPpMods = weaver.Runtime("RankingMenu", "OffersPpMods");
+        Base = weaver.Runtime("RankingChoice", "Base");
+        Shown = weaver.Runtime("RankingChoice", "Shown");
+        GivesPp = weaver.Runtime("MapStatus", "GivesPp");
+        PpOrderArrange = weaver.Runtime("PpOrder", "Arrange");
+        NoteUnderRows = weaver.Runtime("LeaderboardNote", "UnderRows");
+        NoteWhenEmpty = weaver.Runtime("LeaderboardNote", "WhenEmpty");
+        RowScoreLine = weaver.Runtime("RowText", "ScoreLine");
+        RowSideText = weaver.Runtime("RowText", "SideText");
+        SectionsWithLast = weaver.Runtime("Sections", "WithLast");
+        PoolClear = weaver.Runtime("PersonalBestPool", "Clear");
+        PoolAdd = weaver.Runtime("PersonalBestPool", "Add");
+        PoolOf = weaver.Runtime("PersonalBestPool", "Of");
+        PersonalBestShow = weaver.Runtime("PersonalBest", "Show");
+        WantsLocalPp = weaver.Runtime("PersonalBest", "WantsLocalPp");
     }
 
     public IMethod Pick { get; }
@@ -69,14 +69,9 @@ public sealed class RuntimeCalls
     public IMethod PersonalBestShow { get; }
     public IMethod WantsLocalPp { get; }
 
-    public static RuntimeCalls Import(ModuleDefMD module, ModuleDefMD runtime)
+    public static IMethod ForType(IMethod genericMethod, TypeSig typeArgument)
     {
-        return new RuntimeCalls(module, runtime);
-    }
-
-    public static IMethod ForType(IMethod genericMethod, TypeDef typeArgument)
-    {
-        GenericInstMethodSig instance = new GenericInstMethodSig(typeArgument.ToTypeSig());
+        GenericInstMethodSig instance = new GenericInstMethodSig(typeArgument);
         return new MethodSpecUser((IMethodDefOrRef)genericMethod, instance);
     }
 }

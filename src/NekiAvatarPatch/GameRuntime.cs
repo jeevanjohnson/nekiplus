@@ -30,12 +30,4 @@ public static class GameRuntime
         return runtime.Find(Namespace + name, isReflectionName: false)
             ?? throw new PatchException($"Runtime type '{name}' was not found.");
     }
-
-    public static IMethod Method(ModuleDefMD target, ModuleDefMD runtime, string type, string name)
-    {
-        MethodDef method = ModuleSearch.Single(
-            Type(runtime, type).Methods.Where(candidate => candidate.Name == name),
-            $"runtime method {type}.{name}");
-        return target.Import(method);
-    }
 }

@@ -7,18 +7,16 @@ public sealed class RenderHooks
 {
     private const string RuntimeFolder = "Rendering.";
 
-    private readonly ModuleDefMD module;
-    private readonly ModuleDefMD runtime;
+    private readonly Weaver weaver;
 
-    public RenderHooks(ModuleDefMD module, ModuleDefMD runtime)
+    public RenderHooks(Weaver weaver)
     {
-        this.module = module;
-        this.runtime = runtime;
+        this.weaver = weaver;
     }
 
     public IMethod Method(string type, string name)
     {
-        return GameRuntime.Method(module, runtime, RuntimeFolder + type, name);
+        return weaver.Runtime(RuntimeFolder + type, name);
     }
 
     public void Replace(MethodDef method, string type, string name, params Instruction[] arguments)
@@ -48,14 +46,14 @@ public sealed class RenderHooks
         };
         added.AddRange(result);
         added.Add(Instruction.Create(OpCodes.Ret));
-        AtStart(method, added);
+        weaver.Into(method).AtStart(added);
     }
 
     public void RunFirst(MethodDef method, string type, string name, params Instruction[] arguments)
     {
         List<Instruction> added = Copies(arguments).ToList();
         added.Add(Instruction.Create(OpCodes.Call, Method(type, name)));
-        AtStart(method, added);
+        weaver.Into(method).AtStart(added);
     }
 
     public void ReturnEarly(MethodDef method, string type, string name, params Instruction[] arguments)
@@ -65,14 +63,15 @@ public sealed class RenderHooks
         added.Add(Instruction.Create(OpCodes.Call, Method(type, name)));
         added.Add(Instruction.Create(OpCodes.Brfalse, start));
         added.Add(Instruction.Create(OpCodes.Ret));
-        AtStart(method, added);
+        weaver.Into(method).AtStart(added);
     }
 
-    public void PassResultThrough(IList<Instruction> body, string called, string type, string name)
+    public void PassResultThrough(MethodDef method, string called, string type, string name)
     {
-        List<Instruction> calls = body
-            .Where(instruction => instruction.Operand is IMethod method
-                && method.IsMethod && method.Name == called)
+        WovenMethod code = weaver.Into(method);
+        List<Instruction> calls = code.Code
+            .Where(instruction => instruction.Operand is IMethod operand
+                && operand.IsMethod && operand.Name == called)
             .ToList();
         if (calls.Count == 0)
         {
@@ -80,21 +79,22 @@ public sealed class RenderHooks
         }
         foreach (Instruction call in calls)
         {
-            RankingDropdownPatch.InsertAfter(body, call, new[]
+            code.After(call, Jumps.SkipNewCode, new[]
             {
                 Instruction.Create(OpCodes.Call, Method(type, name)),
             });
         }
     }
 
-    public void PassStoredThrough(IList<Instruction> body, FieldDef field, string type, string name)
+    public void PassStoredThrough(MethodDef method, FieldDef field, string type, string name)
     {
-        List<Instruction> stores = body
+        WovenMethod code = weaver.Into(method);
+        List<Instruction> stores = code.Code
             .Where(instruction => instruction.OpCode == OpCodes.Stsfld && instruction.Operand == field)
             .ToList();
         foreach (Instruction store in stores)
         {
-            RankingDropdownPatch.InsertBeforeTarget(body, store, new[]
+            code.Before(store, Jumps.RunNewCode, new[]
             {
                 Instruction.Create(OpCodes.Call, Method(type, name)),
             });
@@ -103,10 +103,10 @@ public sealed class RenderHooks
 
     public void PassReturnThrough(MethodDef method, string type, string name)
     {
-        IList<Instruction> body = method.Body.Instructions;
-        foreach (Instruction end in body.Where(instruction => instruction.OpCode == OpCodes.Ret).ToList())
+        WovenMethod code = weaver.Into(method);
+        foreach (Instruction end in code.Returns)
         {
-            RankingDropdownPatch.InsertBeforeTarget(body, end, new[]
+            code.Before(end, Jumps.RunNewCode, new[]
             {
                 Instruction.Create(OpCodes.Call, Method(type, name)),
             });
@@ -119,64 +119,50 @@ public sealed class RenderHooks
             .Where(instruction => instruction.Operand is IMethod method && method.Name == called)
             .ToList();
         MethodDef original = ((IMethod)calls[0].Operand).ResolveMethodDefThrow();
-        MethodDef wrapper = Wrapper(original, Method(type, name));
-        caller.DeclaringType.Methods.Add(wrapper);
+        MethodDef wrapper = AddWrapper(caller.DeclaringType, original, Method(type, name));
         foreach (Instruction call in calls)
         {
-            call.Operand = wrapper;
+            weaver.Into(caller).Rewrite(call, call.OpCode, wrapper);
         }
     }
 
-    public void HideWindow(ModuleDefMD target, TypeDef window)
+    public void HideWindow(TypeDef window)
     {
+        ModuleDefMD target = weaver.Module;
         const string name = "SetVisibleCore";
         MethodSig signature = MethodSig.CreateInstance(
             target.CorLibTypes.Void, target.CorLibTypes.Boolean);
         MethodDef hide = new MethodDefUser(name, signature,
             MethodAttributes.Family | MethodAttributes.Virtual
-            | MethodAttributes.HideBySig | MethodAttributes.ReuseSlot)
-        {
-            Body = new CilBody(),
-        };
+            | MethodAttributes.HideBySig | MethodAttributes.ReuseSlot);
         IMethod original = new MemberRefUser(target, name, signature, window.BaseType);
-        foreach (Instruction instruction in new[]
+        weaver.Add(window, hide, new[]
         {
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldarg_1),
             Instruction.Create(OpCodes.Call, Method("RenderMode", "WindowVisible")),
             Instruction.Create(OpCodes.Call, original),
             Instruction.Create(OpCodes.Ret),
-        })
-        {
-            hide.Body.Instructions.Add(instruction);
-        }
-        window.Methods.Add(hide);
+        });
     }
 
-    private static MethodDef Wrapper(MethodDef original, IMethod changeFirst)
+    private MethodDef AddWrapper(TypeDef home, MethodDef original, IMethod changeFirst)
     {
         MethodDef wrapper = new MethodDefUser(
             "NekiPlus" + original.Name, original.MethodSig.Clone(),
-            MethodAttributes.Assembly | MethodAttributes.Static | MethodAttributes.HideBySig)
+            MethodAttributes.Assembly | MethodAttributes.Static | MethodAttributes.HideBySig);
+        List<Instruction> body = new List<Instruction>
         {
-            Body = new CilBody(),
+            Instruction.Create(OpCodes.Ldarg_0),
+            Instruction.Create(OpCodes.Call, changeFirst),
         };
-        IList<Instruction> body = wrapper.Body.Instructions;
-        body.Add(Instruction.Create(OpCodes.Ldarg_0));
-        body.Add(Instruction.Create(OpCodes.Call, changeFirst));
         for (int index = 1; index < original.MethodSig.Params.Count; index++)
         {
             body.Add(Instruction.Create(OpCodes.Ldarg, wrapper.Parameters[index]));
         }
         body.Add(Instruction.Create(OpCodes.Call, original));
         body.Add(Instruction.Create(OpCodes.Ret));
-        return wrapper;
-    }
-
-    private static void AtStart(MethodDef method, List<Instruction> added)
-    {
-        IList<Instruction> body = method.Body.Instructions;
-        RankingDropdownPatch.InsertBefore(body, body[0], added);
+        return weaver.Add(home, wrapper, body);
     }
 
     private static IEnumerable<Instruction> Copies(IEnumerable<Instruction> instructions)

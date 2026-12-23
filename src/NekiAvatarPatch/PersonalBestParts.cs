@@ -72,7 +72,7 @@ public sealed class PersonalBestParts
     private static int IndexOfScorePassed(IList<Instruction> body, FieldDef best)
     {
         int index = Enumerable.Range(1, body.Count - 4)
-            .First(index => body[index].OpCode == OpCodes.Ldfld
+            .FirstMatch(index => body[index].OpCode == OpCodes.Ldfld
                 && body[index].Operand == best
                 && body[index + 1].OpCode.FlowControl == FlowControl.Cond_Branch);
         bool shapeKnown = body[index - 1].IsLdloc()

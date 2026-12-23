@@ -35,7 +35,7 @@ public sealed class OptionsParts
         MethodDef build = Loading(module, LastMaintenanceButton);
         TypeDef dropdown = MadeWith(build, DropdownAnchor);
         TypeSig rows = dropdown.Methods
-            .First(method => method.IsInstanceConstructor).MethodSig.Params[1];
+            .FirstMatch(method => method.IsInstanceConstructor).MethodSig.Params[1];
         MethodDef sectionSetup = FindSectionSetup(build);
         TypeDef section = sectionSetup.DeclaringType;
         TypeDef item = section.BaseType.ResolveTypeDefThrow();
@@ -70,16 +70,17 @@ public sealed class OptionsParts
                     && method.MethodSig.Params[0].FullName == vector),
                 "option size setter"),
             Sprites = (FieldDef)body[spritesRead].Operand,
-            AddSprite = body.Skip(spritesRead)
-                .Select(instruction => instruction.Operand).OfType<MethodDef>().First(),
+            AddSprite = ModuleSearch.FirstOf(
+                body.Skip(spritesRead).Select(instruction => instruction.Operand).OfType<MethodDef>(),
+                "option sprite add"),
             Sprite = sprite,
             WhitePixel = body.Take(made)
                 .Where(instruction => instruction.OpCode == OpCodes.Ldsfld)
                 .Select(instruction => (FieldDef)instruction.Operand)
                 .Last(field => field.FieldType.FullName == sprite.MethodSig.Params[0].FullName),
-            SpriteScale = set.First(field => field.FieldType.ElementType == ElementType.R4),
-            SpriteStretch = set.First(field => field.FieldType.FullName == vector),
-            SpriteColour = set.First(field => field.FieldType.FullName == colour.FullName),
+            SpriteScale = set.Only(field => field.FieldType.ElementType == ElementType.R4),
+            SpriteStretch = set.Only(field => field.FieldType.FullName == vector),
+            SpriteColour = set.Only(field => field.FieldType.FullName == colour.FullName),
         };
     }
 
@@ -90,7 +91,7 @@ public sealed class OptionsParts
         TypeDef section = body.Take(lastButton).Reverse()
             .Where(instruction => instruction.OpCode == OpCodes.Newobj)
             .Select(instruction => (IMethod)instruction.Operand)
-            .First(method => method.MethodSig.Params.Count == 2
+            .FirstMatch(method => method.MethodSig.Params.Count == 2
                 && method.MethodSig.Params[1] is GenericInstSig)
             .DeclaringType.ResolveTypeDefThrow();
         return ModuleSearch.Single(
@@ -106,7 +107,7 @@ public sealed class OptionsParts
             .Skip(IndexOfText(method.Body.Instructions, text))
             .Where(instruction => instruction.OpCode == OpCodes.Newobj)
             .Select(instruction => (IMethod)instruction.Operand)
-            .First(made => made.MethodSig.Params.Count > 0
+            .FirstMatch(made => made.MethodSig.Params.Count > 0
                 && made.MethodSig.Params[0].ElementType == ElementType.String)
             .DeclaringType.ResolveTypeDefThrow();
     }
@@ -127,6 +128,6 @@ public sealed class OptionsParts
 
     private static int IndexOf(IList<Instruction> body, Func<Instruction, bool> wanted)
     {
-        return Enumerable.Range(0, body.Count).First(index => wanted(body[index]));
+        return Enumerable.Range(0, body.Count).FirstMatch(index => wanted(body[index]));
     }
 }

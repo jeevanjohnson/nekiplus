@@ -25,16 +25,14 @@ public sealed class NekiSetting
 
     public IMethod Write { get; }
 
-    public static NekiSetting Add(ModuleDefMD module, string key, bool startsOn)
+    public static NekiSetting Add(Weaver weaver, string key, bool startsOn)
     {
-        MethodDef setup = ModuleSearch.Single(
-            ModuleSearch.MethodsWithBodies(module).Where(method => ModuleSearch.LoadsString(method, NeighbourKey)),
-            "settings setup");
-        IList<Instruction> body = setup.Body.Instructions;
-        int neighbour = body.IndexOf(body.First(instruction =>
-            instruction.OpCode == OpCodes.Ldstr && (string)instruction.Operand == NeighbourKey));
-        IMethod makeSetting = (IMethod)body[neighbour + 2].Operand;
-        FieldDef neighbourField = (FieldDef)body[neighbour + 3].Operand;
+        MethodDef setup = FindSetup(weaver.Module);
+        WovenMethod code = weaver.Into(setup);
+        Instruction neighbour = FindNeighbour(code);
+        Instruction made = code.Next(code.Next(neighbour));
+        Instruction stored = code.Next(made);
+        FieldDef neighbourField = (FieldDef)stored.Operand;
         TypeDef settingType = neighbourField.FieldType.ToTypeDefOrRef().ResolveTypeDefThrow();
 
         FieldDef field = new FieldDefUser(
@@ -43,42 +41,47 @@ public sealed class NekiSetting
             FieldAttributes.Assembly | FieldAttributes.Static);
         neighbourField.DeclaringType.Fields.Add(field);
 
-        Instruction[] create =
+        code.After(stored, Jumps.SkipNewCode, new[]
         {
             Instruction.Create(OpCodes.Ldstr, key),
             Instruction.Create(startsOn ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0),
-            Instruction.Create(OpCodes.Call, makeSetting),
+            Instruction.Create(OpCodes.Call, (IMethod)made.Operand),
             Instruction.Create(OpCodes.Stsfld, field),
-        };
-        for (int index = 0; index < create.Length; index++)
-        {
-            body.Insert(neighbour + 4 + index, create[index]);
-        }
+        });
 
         return new NekiSetting(field, FindRead(settingType), FindWrite(settingType));
     }
 
-    public static void AddText(ModuleDefMD module, string key, string startsAs)
+    public static void AddText(Weaver weaver, string key, string startsAs)
     {
-        MethodDef setup = ModuleSearch.Single(
-            ModuleSearch.MethodsWithBodies(module).Where(method => ModuleSearch.LoadsString(method, NeighbourKey)),
-            "settings setup");
+        MethodDef setup = FindSetup(weaver.Module);
         MethodDef makeSetting = ModuleSearch.Single(
             setup.DeclaringType.Methods.Where(method => method.IsStatic
                 && method.MethodSig.Params.Count == 2
                 && method.MethodSig.Params.All(parameter => parameter.ElementType == ElementType.String)
                 && method.ReturnType is GenericInstSig),
             "text setting maker");
-        IList<Instruction> body = setup.Body.Instructions;
-        Instruction neighbour = body.First(instruction =>
-            instruction.OpCode == OpCodes.Ldstr && (string)instruction.Operand == NeighbourKey);
-        RankingDropdownPatch.InsertBefore(body, neighbour, new[]
+        WovenMethod code = weaver.Into(setup);
+        code.Before(FindNeighbour(code), Jumps.SkipNewCode, new[]
         {
             Instruction.Create(OpCodes.Ldstr, key),
             Instruction.Create(OpCodes.Ldstr, startsAs),
             Instruction.Create(OpCodes.Call, makeSetting),
             Instruction.Create(OpCodes.Pop),
         });
+    }
+
+    private static MethodDef FindSetup(ModuleDefMD module)
+    {
+        return ModuleSearch.Single(
+            ModuleSearch.MethodsWithBodies(module).Where(method => ModuleSearch.LoadsString(method, NeighbourKey)),
+            "settings setup");
+    }
+
+    private static Instruction FindNeighbour(WovenMethod setup)
+    {
+        return setup.Place($"setting '{NeighbourKey}'", instruction =>
+            instruction.OpCode == OpCodes.Ldstr && (string)instruction.Operand == NeighbourKey);
     }
 
     private static IMethod FindRead(TypeDef settingType)

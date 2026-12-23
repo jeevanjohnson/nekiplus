@@ -11,11 +11,12 @@ public static class ScoreLinksPatch
     private const string ProblemColour = "get_OrangeRed";
     private const int ProblemMs = 5000;
 
-    public static void Apply(ModuleDefMD module, ModuleDefMD runtime, TypeDef score)
+    public static void Apply(Weaver weaver, TypeDef score)
     {
+        ModuleDefMD module = weaver.Module;
         ScoreDialogParts dialog = ScoreDialogParts.Find(module, score);
         IMethod showNotice = LaunchNoticePatch.FindShowNotice(module);
-        MethodDef showProblem = AddShowProblem(module, dialog.Build.DeclaringType, showNotice);
+        MethodDef showProblem = AddShowProblem(weaver, dialog.Build.DeclaringType, showNotice);
 
         List<Instruction> buttons = new List<Instruction>();
         foreach (LinkButton button in new[]
@@ -24,14 +25,12 @@ public static class ScoreLinksPatch
             new LinkButton("View profile", "get_MediumPurple", "OfPlayer"),
         })
         {
-            IMethod page = GameRuntime.Method(module, runtime, "ScorePages", button.Page);
+            IMethod page = weaver.Runtime("ScorePages", button.Page);
             IMethod colour = LaunchNoticePatch.FindColorGetter(showNotice, button.Colour);
-            IEnumerable<Instruction> action = NewAction(module, runtime, page, showProblem);
+            IEnumerable<Instruction> action = NewAction(weaver, page, showProblem);
             buttons.AddRange(BuildButton(dialog, button.Text, colour, page, action));
         }
-        RankingDropdownPatch.InsertBeforeTarget(
-            dialog.Build.Body.Instructions, dialog.CloseButtonStart, buttons);
-        RankingsPatch.FixBranchSizes(dialog.Build.DeclaringType);
+        weaver.Into(dialog.Build).Before(dialog.CloseButtonStart, Jumps.RunNewCode, buttons);
     }
 
     private static List<Instruction> BuildButton(
@@ -70,10 +69,10 @@ public static class ScoreLinksPatch
         };
     }
 
-    private static IEnumerable<Instruction> NewAction(
-        ModuleDefMD module, ModuleDefMD runtime, IMethod page, MethodDef showProblem)
+    private static IEnumerable<Instruction> NewAction(Weaver weaver, IMethod page, MethodDef showProblem)
     {
-        IMethod whenPressed = GameRuntime.Method(module, runtime, "PageLink", "WhenPressed");
+        ModuleDefMD module = weaver.Module;
+        IMethod whenPressed = weaver.Runtime("PageLink", "WhenPressed");
         ITypeDefOrRef textAction = whenPressed.MethodSig.Params[1].ToTypeDefOrRef();
         MethodSig constructor = MethodSig.CreateInstance(
             module.CorLibTypes.Void, module.CorLibTypes.Object, module.CorLibTypes.IntPtr);
@@ -88,13 +87,14 @@ public static class ScoreLinksPatch
         };
     }
 
-    private static MethodDef AddShowProblem(ModuleDefMD module, TypeDef home, IMethod showNotice)
+    private static MethodDef AddShowProblem(Weaver weaver, TypeDef home, IMethod showNotice)
     {
-        MethodSig signature = MethodSig.CreateStatic(module.CorLibTypes.Void, module.CorLibTypes.String);
+        MethodSig signature = MethodSig.CreateStatic(
+            weaver.Module.CorLibTypes.Void, weaver.Module.CorLibTypes.String);
         MethodAttributes attributes = MethodAttributes.Private | MethodAttributes.Static
             | MethodAttributes.HideBySig;
-        MethodDef show = new MethodDefUser(ShowProblemName, signature, attributes) { Body = new CilBody() };
-        foreach (Instruction instruction in new[]
+        MethodDef show = new MethodDefUser(ShowProblemName, signature, attributes);
+        return weaver.Add(home, show, new[]
         {
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Call, LaunchNoticePatch.FindColorGetter(showNotice, ProblemColour)),
@@ -102,12 +102,7 @@ public static class ScoreLinksPatch
             Instruction.Create(OpCodes.Ldnull),
             Instruction.Create(OpCodes.Call, showNotice),
             Instruction.Create(OpCodes.Ret),
-        })
-        {
-            show.Body.Instructions.Add(instruction);
-        }
-        home.Methods.Add(show);
-        return show;
+        });
     }
 
     private sealed record LinkButton(string Text, string Colour, string Page);

@@ -53,7 +53,7 @@ public sealed class ResultsParts
         return new ResultsParts
         {
             Buttons = buttons,
-            Mods = buttons.DeclaringType.Methods.Single(method => method.Name == ModsMethod),
+            Mods = buttons.DeclaringType.Methods.Only(method => method.Name == ModsMethod),
             Layer = FindLayer(body, buttons.DeclaringType),
             Score = ModuleSearch.Single(
                 buttons.DeclaringType.Fields.Where(field => !field.IsStatic
@@ -63,12 +63,12 @@ public sealed class ResultsParts
                 .SkipWhile(instruction => instruction.Operand as string != ButtonAnchor)
                 .Where(instruction => instruction.OpCode == OpCodes.Newobj)
                 .Select(instruction => instruction.Operand).OfType<MethodDef>()
-                .First(made => made.MethodSig.Params[0].ElementType == ElementType.String),
+                .Only(made => made.MethodSig.Params[0].ElementType == ElementType.String),
             WatchButton = body
                 .SkipWhile(instruction => instruction.Operand as string != WatchAnchor)
                 .Where(instruction => instruction.OpCode == OpCodes.Stfld)
                 .Select(instruction => instruction.Operand).OfType<FieldDef>()
-                .First(field => field.DeclaringType == buttons.DeclaringType),
+                .FirstMatch(field => field.DeclaringType == buttons.DeclaringType),
             WhenDownloaded = onScore[0],
             Download = onScore[1],
             ReplayData = ModuleSearch.Single(
@@ -78,11 +78,11 @@ public sealed class ResultsParts
             ReplayFrames = framesText.Body.Instructions
                 .Where(instruction => instruction.OpCode == OpCodes.Ldfld)
                 .Select(instruction => instruction.Operand).OfType<FieldDef>()
-                .First(field => field.DeclaringType == score),
+                .FirstMatch(field => field.DeclaringType == score),
             FramesText = framesText,
             Compress = FindCompress(module, framesText),
-            WriteReplay = score.Methods.Single(method => method.Name == "WriteTo"),
-            Notice = download.First(called => called.IsStatic
+            WriteReplay = score.Methods.Only(method => method.Name == "WriteTo"),
+            Notice = download.Only(called => called.IsStatic
                 && called.MethodSig.Params.Count > 0
                 && called.MethodSig.Params[0].FullName == NoticeType),
         };
@@ -112,7 +112,7 @@ public sealed class ResultsParts
             .Where(instruction => instruction.OpCode == OpCodes.Ldfld)
             .Select(instruction => instruction.Operand).OfType<FieldDef>()
             .Where(field => field.DeclaringType == screen);
-        FieldDef first = read.First();
+        FieldDef first = ModuleSearch.FirstOf(read, "results layer");
         return first.FieldType.ToTypeDefOrRef().ResolveTypeDefThrow()
             .Methods.Any(method => method.Name == "Remove")
             ? first

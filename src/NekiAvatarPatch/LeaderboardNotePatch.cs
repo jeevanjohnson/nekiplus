@@ -20,7 +20,7 @@ public static class LeaderboardNotePatch
     private const byte Opaque = 255;
 
     public static void Apply(
-        ModuleDefMD module,
+        Weaver weaver,
         RuntimeCalls runtime,
         SongSelectParts songSelect,
         LeaderboardParts leaderboard,
@@ -29,13 +29,14 @@ public static class LeaderboardNotePatch
         NekiSetting rankingByPp,
         NekiSetting rankingFriends)
     {
-        IList<Instruction> refresh = songSelect.Refresh.Body.Instructions;
+        WovenMethod refresh = weaver.Into(songSelect.Refresh);
         Instruction emptied = FindEmptied(refresh, leaderboard);
-        MethodDef underRows = AddUnderRows(module, runtime, songSelect, leaderboard, fetch, rankingByPp, rankingFriends);
-        MethodDef whenEmpty = AddWhenEmpty(module, runtime, songSelect, leaderboard, row, fetch, rankingFriends);
+        MethodDef underRows = AddUnderRows(
+            weaver, runtime, songSelect, leaderboard, fetch, rankingByPp, rankingFriends);
+        MethodDef whenEmpty = AddWhenEmpty(weaver, runtime, songSelect, leaderboard, row, fetch, rankingFriends);
 
-        RankingDropdownPatch.InsertAfter(refresh, leaderboard.ListResized, CallOnThis(underRows));
-        RankingDropdownPatch.InsertAfter(refresh, emptied, CallOnThis(whenEmpty));
+        refresh.After(leaderboard.ListResized, Jumps.SkipNewCode, CallOnThis(underRows));
+        refresh.After(emptied, Jumps.SkipNewCode, CallOnThis(whenEmpty));
     }
 
     private static Instruction[] CallOnThis(MethodDef method)
@@ -48,13 +49,11 @@ public static class LeaderboardNotePatch
     }
 
     // With no rows neki shrinks the list to nothing: list.Resize(Vector.Zero).
-    private static Instruction FindEmptied(IList<Instruction> refresh, LeaderboardParts leaderboard)
+    private static Instruction FindEmptied(WovenMethod refresh, LeaderboardParts leaderboard)
     {
-        IEnumerable<Instruction> matches = Enumerable.Range(1, refresh.Count - 1)
-            .Where(index => refresh[index].Operand == leaderboard.ResizeScroll)
-            .Where(index => refresh[index - 1].Operand is IMethod { Name.String: "get_Zero" })
-            .Select(index => refresh[index]);
-        return ModuleSearch.Single(matches, "leaderboard emptied");
+        return refresh.Place("leaderboard emptied", instruction =>
+            instruction.Operand == leaderboard.ResizeScroll
+            && refresh.Previous(instruction).Operand is IMethod { Name.String: "get_Zero" });
     }
 
     private static MethodDef NewNoteMethod(ModuleDefMD module, string name, out Local note)
@@ -70,7 +69,7 @@ public static class LeaderboardNotePatch
     }
 
     private static MethodDef AddUnderRows(
-        ModuleDefMD module,
+        Weaver weaver,
         RuntimeCalls runtime,
         SongSelectParts songSelect,
         LeaderboardParts leaderboard,
@@ -78,11 +77,11 @@ public static class LeaderboardNotePatch
         NekiSetting rankingByPp,
         NekiSetting rankingFriends)
     {
-        MethodDef method = NewNoteMethod(module, UnderRowsName, out Local note);
-        Local listBottom = new Local(module.CorLibTypes.Single);
+        MethodDef method = NewNoteMethod(weaver.Module, UnderRowsName, out Local note);
+        Local listBottom = new Local(weaver.Module.CorLibTypes.Single);
         method.Body.Variables.Add(listBottom);
         Instruction done = Instruction.Create(OpCodes.Ret);
-        IMethod listCount = ListCount(module, leaderboard);
+        IMethod listCount = ListCount(weaver.Module, leaderboard);
 
         List<Instruction> body = new List<Instruction>
         {
@@ -136,12 +135,12 @@ public static class LeaderboardNotePatch
             Instruction.Create(OpCodes.Callvirt, leaderboard.ResizeScroll),
             done,
         });
-        return AddTo(songSelect, method, body);
+        return weaver.Add(songSelect.SongSelect, method, body);
     }
 
     // The note joins the personal best's sprites, which neki shows and clears on every refresh.
     private static MethodDef AddWhenEmpty(
-        ModuleDefMD module,
+        Weaver weaver,
         RuntimeCalls runtime,
         SongSelectParts songSelect,
         LeaderboardParts leaderboard,
@@ -149,7 +148,7 @@ public static class LeaderboardNotePatch
         OnlineFetchParts fetch,
         NekiSetting rankingFriends)
     {
-        MethodDef method = NewNoteMethod(module, WhenEmptyName, out Local note);
+        MethodDef method = NewNoteMethod(weaver.Module, WhenEmptyName, out Local note);
         Instruction done = Instruction.Create(OpCodes.Ret);
         FieldDef bestSprites = BestSprites(songSelect, row);
 
@@ -174,9 +173,9 @@ public static class LeaderboardNotePatch
             Instruction.Create(OpCodes.Ldc_R4, EmptyNoteTop),
         };
         body.AddRange(NewNoteText(leaderboard));
-        body.Add(Instruction.Create(OpCodes.Callvirt, ListAdd(module, bestSprites)));
+        body.Add(Instruction.Create(OpCodes.Callvirt, ListAdd(weaver.Module, bestSprites)));
         body.Add(done);
-        return AddTo(songSelect, method, body);
+        return weaver.Add(songSelect.SongSelect, method, body);
     }
 
     // Expects the text, size, and top-center position on the stack.
@@ -219,19 +218,9 @@ public static class LeaderboardNotePatch
             "text origin");
         TypeDef origins = origin.FieldType.ToTypeDefOrRef()
             .ResolveTypeDefThrow();
-        FieldDef center = origins.Fields.Single(field =>
+        FieldDef center = origins.Fields.Only(field =>
             field.Name == "TopCentre");
         return (origin, Convert.ToInt32(center.Constant.Value));
-    }
-
-    private static MethodDef AddTo(SongSelectParts songSelect, MethodDef method, IEnumerable<Instruction> body)
-    {
-        foreach (Instruction instruction in body)
-        {
-            method.Body.Instructions.Add(instruction);
-        }
-        songSelect.SongSelect.Methods.Add(method);
-        return method;
     }
 
     // The personal best row is the only row drawn into a list of sprites.

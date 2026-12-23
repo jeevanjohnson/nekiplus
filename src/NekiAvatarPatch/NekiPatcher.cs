@@ -10,13 +10,15 @@ public static class NekiPatcher
     {
         ModuleDefMD module = ModuleDefMD.Load(File.ReadAllBytes(inputPath));
 
-        AvatarHostPatch.Apply(module);
-        AvatarGatePatch.Apply(module);
-        RowAvatarOwnerPatch.Apply(module);
-        ModuleDefMD runtime = GameRuntime.Load();
-        LaunchNoticePatch.Apply(module, runtime);
-        RankingsPatch.Apply(module, runtime);
-        RenderPatch.Apply(module, runtime);
+        Weaver weaver = new Weaver(module, GameRuntime.Load());
+
+        weaver.Patch("avatar host", () => AvatarHostPatch.Apply(weaver));
+        weaver.Patch("avatar gate", () => AvatarGatePatch.Apply(weaver));
+        weaver.Patch("row avatars", () => RowAvatarOwnerPatch.Apply(weaver));
+        weaver.Patch("launch notice", () => LaunchNoticePatch.Apply(weaver));
+        weaver.Patch("rankings", () => RankingsPatch.Apply(weaver));
+        weaver.Patch("replay videos", () => RenderPatch.Apply(weaver));
+        weaver.Finish();
 
         ModuleWriterOptions options = new ModuleWriterOptions(module);
         options.MetadataOptions.Flags |= MetadataFlags.PreserveAll;

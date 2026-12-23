@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using dnlib.DotNet;
 using dnlib.DotNet.Emit;
 
@@ -36,6 +37,37 @@ public static class ModuleSearch
         return matches[0];
     }
 
+    public static T FirstOf<T>(IEnumerable<T> items, string description)
+    {
+        return Single(items.Take(1), description);
+    }
+
+    // The lookup's own words tell a failed patch what was looked for.
+    public static T Only<T>(
+        this IEnumerable<T> items,
+        Func<T, bool> shape,
+        [CallerArgumentExpression(nameof(shape))] string lookup = "")
+    {
+        return Single(items.Where(shape), InWords(lookup));
+    }
+
+    public static T FirstMatch<T>(
+        this IEnumerable<T> items,
+        Func<T, bool> shape,
+        [CallerArgumentExpression(nameof(shape))] string lookup = "")
+    {
+        foreach (T item in items.Where(shape))
+        {
+            return item;
+        }
+        throw new PatchException($"Nothing matches {InWords(lookup)}.");
+    }
+
+    private static string InWords(string lookup)
+    {
+        return $"'{string.Join(" ", lookup.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))}'";
+    }
+
     public static IMethod UriGetAbsoluteUri(ModuleDefMD module)
     {
         ITypeDefOrRef uriType = FindTypeRef(module, "System.Uri");
@@ -55,12 +87,5 @@ public static class ModuleSearch
     {
         return module.GetTypeRefs().FirstOrDefault(typeRef => typeRef.FullName == fullName)
             ?? throw new PatchException($"Type reference '{fullName}' was not found.");
-    }
-}
-
-public sealed class PatchException : Exception
-{
-    public PatchException(string message) : base(message)
-    {
     }
 }

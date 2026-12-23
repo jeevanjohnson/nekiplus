@@ -8,21 +8,14 @@ public static class AvatarGatePatch
     // The anchors and the \z end make any port, login, query, fragment or redirect target fail the match.
     public const string AvatarUrlPattern = @"\Ahttps://a\.ppy\.sh/[0-9]{1,12}\z";
 
-    public static void Apply(ModuleDefMD module)
+    public static void Apply(Weaver weaver)
     {
+        ModuleDefMD module = weaver.Module;
         MethodDef ppyCheck = FindPpyHostCheckMethod(module);
         MethodDef gate = FindGate(module, ppyCheck);
         IList<Instruction> body = gate.Body.Instructions;
-
-        int hostCheckIndex = FindPpyHostCheck(body, ppyCheck);
-        Instruction loadUri = body[hostCheckIndex];
-        List<Instruction> avatarCheck = BuildAvatarCheck(module, loadUri);
-
-        RetargetBranches(gate.Body, loadUri, avatarCheck[0]);
-        InsertBefore(body, hostCheckIndex, avatarCheck);
-
-        gate.Body.SimplifyBranches();
-        gate.Body.OptimizeBranches();
+        Instruction loadUri = body[FindPpyHostCheck(body, ppyCheck)];
+        weaver.Into(gate).Before(loadUri, Jumps.RunNewCode, BuildAvatarCheck(module, loadUri));
     }
 
     private static MethodDef FindPpyHostCheckMethod(ModuleDefMD module)
@@ -119,41 +112,5 @@ public static class AvatarGatePatch
             Instruction.Create(OpCodes.Ldc_I4_1),
             Instruction.Create(OpCodes.Ret),
         };
-    }
-
-    private static void RetargetBranches(CilBody body, Instruction oldTarget, Instruction newTarget)
-    {
-        foreach (Instruction instruction in body.Instructions)
-        {
-            if (instruction.Operand == oldTarget)
-            {
-                instruction.Operand = newTarget;
-            }
-            if (instruction.Operand is Instruction[] targets)
-            {
-                for (int index = 0; index < targets.Length; index++)
-                {
-                    if (targets[index] == oldTarget)
-                    {
-                        targets[index] = newTarget;
-                    }
-                }
-            }
-        }
-        foreach (ExceptionHandler handler in body.ExceptionHandlers)
-        {
-            if (handler.TryStart == oldTarget || handler.HandlerStart == oldTarget)
-            {
-                throw new PatchException("The host check starts a protected block.");
-            }
-        }
-    }
-
-    private static void InsertBefore(IList<Instruction> body, int index, List<Instruction> added)
-    {
-        for (int offset = 0; offset < added.Count; offset++)
-        {
-            body.Insert(index + offset, added[offset]);
-        }
     }
 }

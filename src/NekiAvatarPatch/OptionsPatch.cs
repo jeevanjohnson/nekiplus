@@ -15,36 +15,38 @@ public static class OptionsPatch
     private const string LastMaintenanceButton = "Migrate collections to stable";
     private const string KnownCheckboxLabel = "Check for beatmap updates";
 
-    public static void Apply(ModuleDefMD module, RuntimeCalls runtime, NekiSetting showScore)
+    public static void Apply(Weaver weaver, RuntimeCalls runtime, NekiSetting showScore)
     {
         MethodDef build = ModuleSearch.Single(
-            ModuleSearch.MethodsWithBodies(module)
+            ModuleSearch.MethodsWithBodies(weaver.Module)
                 .Where(method => ModuleSearch.LoadsString(method, LastMaintenanceButton)),
             "options build");
         IList<Instruction> body = build.Body.Instructions;
         int lastButton = IndexOfString(body, LastMaintenanceButton);
-        int[] setChildren = Enumerable.Range(lastButton, body.Count - lastButton)
-            .Where(index => body[index].Operand is IMethod method && method.Name == "SetChildren")
+        Instruction[] setChildren = body.Skip(lastButton)
+            .Where(instruction => instruction.Operand is IMethod method && method.Name == "SetChildren")
             .Take(2)
             .ToArray();
         if (setChildren.Length != 2)
         {
             throw new PatchException("The Maintenance tab's sections were not found.");
         }
-        IMethod setChildrenMethod = (IMethod)body[setChildren[1]].Operand;
+        IMethod setChildrenMethod = (IMethod)setChildren[1].Operand;
         IMethod checkbox = (IMethod)body[IndexOfString(body, KnownCheckboxLabel) + 4].Operand;
         IMethod section = FindSectionConstructor(body, lastButton);
 
-        MethodDef addSection = AddSectionMethod(module, runtime, build.DeclaringType, setChildrenMethod, section, checkbox, showScore);
-        body.Insert(setChildren[1], Instruction.Create(OpCodes.Call, addSection));
-        build.Body.SimplifyBranches();
-        build.Body.OptimizeBranches();
+        MethodDef addSection = AddSectionMethod(
+            weaver, runtime, build.DeclaringType, setChildrenMethod, section, checkbox, showScore);
+        weaver.Into(build).Before(setChildren[1], Jumps.SkipNewCode, new[]
+        {
+            Instruction.Create(OpCodes.Call, addSection),
+        });
     }
 
     private static int IndexOfString(IList<Instruction> body, string text)
     {
         return Enumerable.Range(0, body.Count)
-            .First(index => body[index].OpCode == OpCodes.Ldstr && (string)body[index].Operand == text);
+            .Only(index => body[index].OpCode == OpCodes.Ldstr && (string)body[index].Operand == text);
     }
 
     private static IMethod FindSectionConstructor(IList<Instruction> body, int lastButton)
@@ -54,7 +56,7 @@ public static class OptionsPatch
             .Select(index => body[index])
             .Where(instruction => instruction.OpCode == OpCodes.Newobj)
             .Select(instruction => (IMethod)instruction.Operand)
-            .First(method => method.MethodSig.Params.Count == 2
+            .FirstMatch(method => method.MethodSig.Params.Count == 2
                 && method.MethodSig.Params[1] is GenericInstSig);
         TypeDef sectionType = localized.DeclaringType.ResolveTypeDefThrow();
         return ModuleSearch.Single(
@@ -65,7 +67,7 @@ public static class OptionsPatch
     }
 
     private static MethodDef AddSectionMethod(
-        ModuleDefMD module,
+        Weaver weaver,
         RuntimeCalls runtime,
         TypeDef options,
         IMethod setChildren,
@@ -84,11 +86,9 @@ public static class OptionsPatch
         add.ParamDefs.Add(new ParamDefUser("sections", 1));
         Local created = new Local(section.DeclaringType.ToTypeSig());
         add.Body.Variables.Add(created);
-        IMethod withLast = new MethodSpecUser(
-            (IMethodDefOrRef)runtime.SectionsWithLast,
-            new GenericInstMethodSig(item));
+        IMethod withLast = RuntimeCalls.ForType(runtime.SectionsWithLast, item);
 
-        Instruction[] instructions =
+        return weaver.Add(options, add, new[]
         {
             Instruction.Create(OpCodes.Ldstr, SectionTitle),
             Instruction.Create(OpCodes.Ldnull),
@@ -110,12 +110,6 @@ public static class OptionsPatch
             Instruction.Create(OpCodes.Ldloc, created),
             Instruction.Create(OpCodes.Call, withLast),
             Instruction.Create(OpCodes.Ret),
-        };
-        foreach (Instruction instruction in instructions)
-        {
-            add.Body.Instructions.Add(instruction);
-        }
-        options.Methods.Add(add);
-        return add;
+        });
     }
 }
