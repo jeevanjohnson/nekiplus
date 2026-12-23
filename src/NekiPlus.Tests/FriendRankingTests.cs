@@ -24,37 +24,6 @@ public sealed class FriendRankingTests
         return new FriendBoard(selectedMods, ModNames, byPp, ppById);
     }
 
-    [Theory]
-    [InlineData(Top, false, false, 1)]
-    [InlineData(Top, true, false, 101)]
-    [InlineData(Top, false, true, 201)]
-    [InlineData(SelectedMods, true, true, 302)]
-    public void A_pick_splits_back_into_ranking_pp_and_friends(int ranking, bool byPp, bool friends, int pick)
-    {
-        Assert.Equal(pick, RankingChoice.Pick(ranking, byPp, friends));
-        Assert.Equal(ranking, RankingChoice.Base(pick));
-        Assert.Equal(byPp, RankingChoice.IsPp(pick));
-        Assert.Equal(friends, RankingChoice.IsFriend(pick));
-    }
-
-    [Fact]
-    public void Shows_the_friend_twin_only_on_online_rankings()
-    {
-        Assert.Equal(301, RankingChoice.Shown(Top, byPp: true, friends: true, ppEntriesShown: true));
-        Assert.Equal(201, RankingChoice.Shown(Top, byPp: true, friends: true, ppEntriesShown: false));
-        Assert.Equal(0, RankingChoice.Shown(0, byPp: true, friends: true, ppEntriesShown: true));
-    }
-
-    [Fact]
-    public void Only_a_global_pp_switch_skips_a_new_fetch()
-    {
-        Assert.True(RankingChoice.OnlyResorts(101, Top, savedByPp: false, savedFriends: false));
-        Assert.False(RankingChoice.OnlyResorts(301, Top, savedByPp: false, savedFriends: true));
-        Assert.False(RankingChoice.OnlyResorts(201, Top, savedByPp: false, savedFriends: false));
-        Assert.False(RankingChoice.OnlyResorts(101, Top, savedByPp: false, savedFriends: true));
-        Assert.False(RankingChoice.OnlyResorts(102, Top, savedByPp: false, savedFriends: false));
-    }
-
     [Fact]
     public void A_friend_board_is_fetched_as_its_own_ranking()
     {

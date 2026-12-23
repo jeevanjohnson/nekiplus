@@ -12,22 +12,18 @@ public sealed class MenuParts
     private const int CreationAfter = 14;
 
     public required FieldDef SortMenu { get; init; }
-    public required FieldDef PpEntriesShown { get; init; }
-    public required FieldDef FilledScope { get; init; }
-    public required FieldDef FriendsShown { get; init; }
+    public required FieldDef Shown { get; init; }
     public required IMethod FullyOffline { get; init; }
     public required IMethod RankingSettingSet { get; init; }
 
-    public static MenuParts Add(ModuleDefMD module, SongSelectParts songSelect)
+    public static MenuParts Add(SongSelectParts songSelect, TypeSig menus)
     {
         TypeDef type = songSelect.SongSelect;
         IList<Instruction> setup = songSelect.Setup.Body.Instructions;
         MenuParts parts = new MenuParts
         {
             SortMenu = AddField(type, "NekiPlusSortMenu", songSelect.RankingDropdown.FieldType),
-            PpEntriesShown = AddField(type, "NekiPlusPpEntriesShown", module.CorLibTypes.Boolean),
-            FilledScope = AddField(type, "NekiPlusFilledScope", module.CorLibTypes.Int32),
-            FriendsShown = AddField(type, "NekiPlusFriendsShown", module.CorLibTypes.Boolean),
+            Shown = AddField(type, "NekiPlusRankingMenus", menus),
             FullyOffline = FindCall(setup, method => method.Name == FullyOfflineName, "fully offline check"),
             RankingSettingSet = FindCall(
                 setup,

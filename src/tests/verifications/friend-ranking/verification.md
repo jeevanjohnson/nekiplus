@@ -37,7 +37,7 @@
 
 ## Checks
 ### C1–C5
-- Run: `dotnet test src/NekiPlus.Tests --filter FriendRanking`
+- Run: `dotnet test src/NekiPlus.Tests --filter "FullyQualifiedName~FriendRanking|FullyQualifiedName~RankingMenu"`
 - Expect: all pass.
 - Control: make `FriendBoard.BestOf` keep the first score; the board test fails.
 ### C6

@@ -33,7 +33,7 @@ public static class RankingsPatch
         weaver.Patch("leaderboard note", () => LeaderboardNotePatch.Apply(
             weaver, calls, songSelect, leaderboard, row, fetch, rankingByPp, rankingFriends));
         weaver.Patch("ranking menu", () => RankingDropdownPatch.Apply(
-            weaver, calls, songSelect, leaderboard, fetch, rankingByPp, rankingFriends));
+            weaver, songSelect, leaderboard, fetch, rankingByPp, rankingFriends));
         weaver.Patch("fetched ranking", () => FetchedRankingPatch.Apply(
             weaver, calls, songSelect, leaderboard, helpers, rankingByPp, rankingFriends));
         weaver.Patch("friend fetch", () => FriendFetchPatch.Apply(

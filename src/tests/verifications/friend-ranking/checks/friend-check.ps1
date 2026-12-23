@@ -72,7 +72,7 @@ Test-WholeType $byName['NekiPlusGet'].DeclaringType 'osu! API client'
 Test-WholeType $songSelect 'song select'
 
 $menuField = $songSelect.GetField('NekiPlusSortMenu', $all)
-$setup = @($songSelect.GetMethods($all)) + @($songSelect.GetConstructors($all)) | Where-Object { $_.GetMethodBody() -and (Get-CalledNames $_) -contains "$($songSelect.Name).NekiPlusFillScopes" }
+$setup = @($songSelect.GetMethods($all)) + @($songSelect.GetConstructors($all)) | Where-Object { $_.GetMethodBody() -and (Get-CalledNames $_) -contains "$($songSelect.Name).NekiPlusStartRankingMenus" }
 Write-Result 'song select makes a second ranking menu' ($null -ne $menuField -and @($setup).Count -ge 1) "$($menuField.FieldType.Name)"
 $setting = $types | ForEach-Object { $_.GetField('NekiPlusRankingFriends', $all) } | Where-Object { $_ } | Select-Object -First 1
 Write-Result 'setting NekiPlusRankingFriends exists' ($null -ne $setting) ''

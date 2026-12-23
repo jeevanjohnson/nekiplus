@@ -34,7 +34,7 @@
 
 ## Recipes
 ### P1–P3, P8
-- Run: `dotnet test src/NekiPlus.Tests --filter "FullyQualifiedName~PpOrder|FullyQualifiedName~RankingChoice|FullyQualifiedName~PersonalBest"`.
+- Run: `dotnet test src/NekiPlus.Tests --filter "FullyQualifiedName~PpOrder|FullyQualifiedName~RankingMenu|FullyQualifiedName~PersonalBest"`.
 - P8 on real scores: the "pp personal best" lines of the P4 run.
 ### P4
 - Run: `checks/run.sh <evidence folder>`. It patches a copy, adds the runtime and
