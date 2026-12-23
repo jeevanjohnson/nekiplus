@@ -52,11 +52,11 @@ $contract = $types | ForEach-Object { $_.GetInterfaces() } | Where-Object { $_.F
 $score = $types | Where-Object { $_.GetInterfaces() -contains $contract -and $_.BaseType.GetInterfaces() -notcontains $contract } | Select-Object -First 1
 Write-Result 'score implements INekiScore' ($null -ne $score) "$($score.Name)"
 
-$scoreMethods = 'get_OnlineId', 'get_Points', 'get_Combo', 'get_Player', 'get_PlayerId', 'CopyAtRank'
+$scoreMethods = 'get_OnlineId', 'get_Points', 'get_Combo', 'get_Player', 'get_PlayerId', 'get_Mode', 'CopyAtRank'
 $added = @($types | ForEach-Object { $_.GetMethods($all) } | Where-Object {
     $_.Name -like 'NekiPlus*' -or ($_.DeclaringType -eq $score -and $scoreMethods -contains $_.Name)
 })
-Write-Result 'added methods found' ($added.Count -eq 30) "($($added.Count))"
+Write-Result 'added methods found' ($added.Count -eq 32) "($($added.Count))"
 foreach ($method in $added) {
     try {
         [Runtime.CompilerServices.RuntimeHelpers]::PrepareMethod($method.MethodHandle)

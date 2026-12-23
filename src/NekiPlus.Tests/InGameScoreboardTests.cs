@@ -28,6 +28,8 @@ public sealed class InGameScoreboardTests
 
         public int Combo => 0;
 
+        public int Mode => 0;
+
         public INekiScore CopyAtRank(int rank)
         {
             return new FakeScore(Player, OnlineId, Points);

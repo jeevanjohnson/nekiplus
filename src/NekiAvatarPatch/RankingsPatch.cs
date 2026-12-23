@@ -36,6 +36,7 @@ public static class RankingsPatch
         DeletedScoreParts deleted = DeletedScoreParts.Find(leaderboard, best, profiles);
         DeletedScorePatch.Apply(module, leaderboard, deleted, helpers.ReloadLeaderboard);
         OptionsPatch.Apply(module, calls, showScore);
+        ScoreLinksPatch.Apply(module, runtime, leaderboard.ScoreType);
         InGameScoreboardPatch.Apply(module, runtime, songSelect, leaderboard, rankingByPp, showScore, ppByScoreId);
 
         FixBranchSizes(songSelect.SongSelect);

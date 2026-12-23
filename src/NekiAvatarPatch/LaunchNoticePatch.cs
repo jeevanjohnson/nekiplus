@@ -17,7 +17,7 @@ public static class LaunchNoticePatch
     public static void Apply(ModuleDefMD module, ModuleDefMD runtime)
     {
         IMethod showNotice = FindShowNotice(module);
-        IMethod noticeColor = FindColorGetter(showNotice);
+        IMethod noticeColor = FindColorGetter(showNotice, ColorGetterName);
         IMethod sendSignal = GameRuntime.Method(module, runtime, "LaunchSignal", "Send");
         MethodDef menuStart = FindMenuStart(module);
         FieldDef shownFlag = AddShownFlag(module, menuStart.DeclaringType);
@@ -42,7 +42,7 @@ public static class LaunchNoticePatch
         return ModuleSearch.Single(candidates, "main menu start");
     }
 
-    private static IMethod FindShowNotice(ModuleDefMD module)
+    public static IMethod FindShowNotice(ModuleDefMD module)
     {
         MethodDef screenshot = ModuleSearch.Single(
             ModuleSearch.MethodsWithBodies(module)
@@ -75,11 +75,11 @@ public static class LaunchNoticePatch
             && parameters[2].ElementType == ElementType.I4;
     }
 
-    private static IMethod FindColorGetter(IMethod showNotice)
+    public static IMethod FindColorGetter(IMethod showNotice, string name)
     {
         TypeDef colorType = showNotice.MethodSig.Params[1].ToTypeDefOrRef().ResolveTypeDefThrow();
         IEnumerable<MethodDef> getters = colorType.Methods
-            .Where(method => method.IsStatic && method.Name == ColorGetterName)
+            .Where(method => method.IsStatic && method.Name == name)
             .Where(method => method.MethodSig.Params.Count == 0);
         return ModuleSearch.Single(getters, "notification color");
     }

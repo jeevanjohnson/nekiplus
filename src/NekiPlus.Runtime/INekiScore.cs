@@ -12,6 +12,8 @@ namespace NekiPlus.Runtime
 
         long PlayerId { get; }
 
+        int Mode { get; }
+
         INekiScore CopyAtRank(int rank);
     }
 }

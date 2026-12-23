@@ -7,6 +7,7 @@ namespace NekiAvatarPatch;
 public static class NekiScorePatch
 {
     private const string InterfaceName = "INekiScore";
+    private const string ModeName = "CatchTheBeat";
     private const string PpLookupNotice = "Online ranking for beatmap ";
 
     public static FieldDef FindPpByScoreId(ModuleDefMD module)
@@ -37,6 +38,7 @@ public static class NekiScorePatch
         score.Methods.Add(Getter("get_Combo", module.CorLibTypes.Int32, LoadField(row.ComboOfScore)));
         score.Methods.Add(Getter("get_Player", module.CorLibTypes.String, LoadField(best.PlayerOfScore)));
         score.Methods.Add(Getter("get_PlayerId", module.CorLibTypes.Int64, ReadPlayerId(row)));
+        score.Methods.Add(Getter("get_Mode", module.CorLibTypes.Int32, LoadField(FindMode(score))));
         score.Methods.Add(CopyAtRank(module, score, importedContract, leaderboard.RankOfScore));
     }
 
@@ -65,6 +67,15 @@ public static class NekiScorePatch
             .GroupBy(field => field.FullName)
             .Select(group => group.First());
         return ModuleSearch.Single(candidates, "score online id");
+    }
+
+    private static FieldDef FindMode(TypeDef score)
+    {
+        IEnumerable<FieldDef> candidates = score.Fields
+            .Where(field => !field.IsStatic)
+            .Where(field => field.FieldType.ToTypeDefOrRef()?.ResolveTypeDef() is { IsEnum: true } type
+                && type.Fields.Any(value => value.Name == ModeName));
+        return ModuleSearch.Single(candidates, "score mode");
     }
 
     private static IEnumerable<IField> OnlineIdReads(IList<Instruction> body, TypeDef score)
