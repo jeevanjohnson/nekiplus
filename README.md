@@ -6,15 +6,38 @@ a launcher for the [neki client](https://nekigame.nekiak.com/) that includes fea
 
 ## features
 
+### replay videos
+
+turn a replay into a smooth video from inside neki, with no screen recording and no dropped frames. right-click a score and pick "render score", or press "render video" on the results screen.
+
+- works with your own scores and online scores that have a replay
+- preview the replay, jump between your mistakes, and cut the video to the part you want
+- up to 4k and 120 fps, with optional motion blur
+- pick the skin, hud, background dim, and scoreboard just for the video, and save looks you like
+- set music and hit volumes, and see if youtube would turn your video down
+- queue up videos and keep playing while they render. the queue is still there after you close neki
+
+videos need [ffmpeg](https://ffmpeg.org/download.html#build-windows), a free tool that nekiplus does not include. the easiest way to get it is to run `winget install Gyan.FFmpeg` in a terminal, then restart nekiplus.
+
+### leaderboards
+
 - fixed leaderboard profile pictures
 - separate ranking menus for local, global, and friends boards, with score, pp, and selected-mod views where supported
 - global pp leaderboards, including your best-pp personal best and its place in the list
 - a setting under options > maintenance > nekiplus settings to show or hide score on pp leaderboards
 - with score hidden, pp leaderboards rank the in-game scoreboard by live pp too
-- friend leaderboards with loading progress, plus yellow friend names on local and global boards
-- an in-game friends panel on your profile: add by osu! username, remove, clear, or copy friends to another profile
 - right-click a leaderboard score to open its osu! page or the player's profile in your browser
+- leaderboards refresh right away when you delete a score or switch profiles
+- friend leaderboards with loading progress, plus yellow friend names on local and global boards
+
+### friends
+
+- an in-game friends panel on your profile: add by osu! username, remove, clear, or copy friends to another profile
 - separate friend lists for each neki profile that follow profile manager renames, clones, merges, and deletions
+
+### launcher
+
+- a launch button that fills up and shows each step until neki is open
 - automatic update checks within the launcher, with a notice when a new version is available
 - in-game notice confirming nekiplus launched successfully
 
