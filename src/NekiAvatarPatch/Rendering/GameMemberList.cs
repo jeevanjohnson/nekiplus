@@ -78,6 +78,9 @@ public static class GameMemberList
             ["whenDownloaded"] = results.WhenDownloaded,
             ["download"] = results.Download,
             ["replayData"] = results.ReplayData,
+            ["replayFrames"] = results.ReplayFrames,
+            ["framesText"] = results.FramesText,
+            ["compress"] = results.Compress,
             ["writeReplay"] = results.WriteReplay,
             ["notice"] = results.Notice,
         };

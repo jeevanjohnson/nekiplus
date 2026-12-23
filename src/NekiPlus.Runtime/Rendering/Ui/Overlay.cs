@@ -151,6 +151,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
 
         public void OpenOrFetch(object score)
         {
+            game.PackNewReplay(score);
             if (game.HasReplay(score) || game.HasReplayData(score))
             {
                 OpenScore(score);

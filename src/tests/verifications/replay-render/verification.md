@@ -54,6 +54,8 @@
 
 - **V21**: neki's gamma, by AR or of one map, is in a video only while gamma is
   on in the look tab.
+- **V23**: a play that was just finished renders from its results screen,
+  before neki has saved its replay. All its frames are in the written replay.
 - **V22** (manual): right-clicking an online score offers "Render score".
 
 ## Checks
@@ -149,6 +151,14 @@
   <empty folder>`. Expect: every line PASS, `failures=0`.
 - Control: use a replay that is on no leaderboard. The mirror does not have
   it and "the replay was downloaded" fails.
+### V23
+- Put the patched `neki.exe` and `NekiPlus.Runtime.dll` in an empty folder.
+- Run: `ScreenCheck.exe new <osu folder> <patched neki.exe> <replay.osr>
+  <empty folder>`. Expect: every line PASS, `failures=0`.
+- Control: return at the start of `PackNewReplay` in `GameControls.cs`.
+  "the new play needs no download" fails.
+- In the game, finish a map and press "Render video" on its results screen.
+  Expect: the render screen opens for that play.
 ### V6
 - Run the patched game in a copy of the neki folder, windowed.
 - Song select → right click a local score → "Render score".

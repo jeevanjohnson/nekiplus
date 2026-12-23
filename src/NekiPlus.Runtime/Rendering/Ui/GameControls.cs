@@ -5,6 +5,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text;
 using NekiPlus.Runtime.Rendering.Client;
 
 namespace NekiPlus.Runtime.Rendering.Ui
@@ -14,7 +15,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
         private const string PlayMode = "Play";
         private const string MenuMode = "Menu";
         private const string ExitMode = "Exit";
-        private const string FetchedReplay = "online replay.osr";
+        private const string UnsavedReplay = "unsaved replay.osr";
         private const BindingFlags Any = BindingFlags.Instance
             | BindingFlags.Static | BindingFlags.NonPublic
             | BindingFlags.Public;
@@ -120,6 +121,23 @@ namespace NekiPlus.Runtime.Rendering.Ui
         {
             return Members.Field("replayData").GetValue(score)
                 is byte[] data && data.Length > 0;
+        }
+
+        // neki packs a new play's frames only when its results are closed.
+        public void PackNewReplay(object score)
+        {
+            bool hasFrames = Members.Field("replayFrames")
+                .GetValue(score) is ICollection frames
+                && frames.Count > 0;
+            if (!hasFrames || HasReplay(score) || HasReplayData(score))
+            {
+                return;
+            }
+            string text = (string)Members.Method("framesText")
+                .Invoke(score, null)!;
+            object packed = Members.Method("compress").Invoke(
+                null, new object[] { Encoding.ASCII.GetBytes(text) })!;
+            Members.Field("replayData").SetValue(score, packed);
         }
 
         public void DownloadReplay(object score, Action<object> answer)
@@ -234,11 +252,12 @@ namespace NekiPlus.Runtime.Rendering.Ui
                     null, new object[] { name })!);
         }
 
-        // neki keeps a downloaded replay in memory only.
+        // neki keeps a downloaded replay in memory only, and a new play's
+        // replay until its results are closed.
         private string SaveReplayData(object score)
         {
             Directory.CreateDirectory(Files.WorkFolder);
-            string path = Path.Combine(Files.WorkFolder, FetchedReplay);
+            string path = Path.Combine(Files.WorkFolder, UnsavedReplay);
             MethodInfo write = Members.Method("writeReplay");
             Type writer = write.GetParameters()[0].ParameterType;
             using FileStream file = File.Create(path);

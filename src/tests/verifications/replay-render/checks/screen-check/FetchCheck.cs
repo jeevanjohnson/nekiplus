@@ -76,7 +76,7 @@ namespace ScreenCheck
                 .SetValue(owner, value);
         }
 
-        private static object Read(GameMembers members, string path)
+        public static object Read(GameMembers members, string path)
         {
             Type type = members.Method("writeReplay").DeclaringType!;
             object score = Activator.CreateInstance(type, true)!;

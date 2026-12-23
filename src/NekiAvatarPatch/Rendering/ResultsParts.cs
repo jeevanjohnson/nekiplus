@@ -10,6 +10,8 @@ public sealed class ResultsParts
     private const string ModsMethod = "ShowMods";
     private const string WatchAnchor = "pause-replay";
     private const string DownloadAnchor = "Downloading replay data...";
+    private const string FrameFormat = "{0}|{1}|{2}|{3},";
+    private const string CompressMethod = "Compress";
     private const string NoticeType = "System.String";
 
     public required MethodDef Buttons { get; init; }
@@ -21,6 +23,9 @@ public sealed class ResultsParts
     public required MethodDef WhenDownloaded { get; init; }
     public required MethodDef Download { get; init; }
     public required FieldDef ReplayData { get; init; }
+    public required FieldDef ReplayFrames { get; init; }
+    public required MethodDef FramesText { get; init; }
+    public required MethodDef Compress { get; init; }
     public required MethodDef WriteReplay { get; init; }
     public required MethodDef Notice { get; init; }
 
@@ -41,6 +46,10 @@ public sealed class ResultsParts
         {
             throw new PatchException("The replay download has an unknown shape.");
         }
+        MethodDef framesText = ModuleSearch.Single(
+            score.Methods.Where(method => method.HasBody
+                && ModuleSearch.LoadsString(method, FrameFormat)),
+            "replay frames text");
         return new ResultsParts
         {
             Buttons = buttons,
@@ -66,11 +75,28 @@ public sealed class ResultsParts
                 score.Fields.Where(field => !field.IsStatic
                     && field.FieldType.FullName == "System.Byte[]"),
                 "replay data"),
+            ReplayFrames = framesText.Body.Instructions
+                .Where(instruction => instruction.OpCode == OpCodes.Ldfld)
+                .Select(instruction => instruction.Operand).OfType<FieldDef>()
+                .First(field => field.DeclaringType == score),
+            FramesText = framesText,
+            Compress = FindCompress(module, framesText),
             WriteReplay = score.Methods.Single(method => method.Name == "WriteTo"),
             Notice = download.First(called => called.IsStatic
                 && called.MethodSig.Params.Count > 0
                 && called.MethodSig.Params[0].FullName == NoticeType),
         };
+    }
+
+    private static MethodDef FindCompress(ModuleDefMD module, MethodDef framesText)
+    {
+        MethodDef save = ModuleSearch.Single(
+            ModuleSearch.MethodsWithBodies(module)
+                .Where(method => CalledIn(method).Contains(framesText)),
+            "replay save");
+        return ModuleSearch.Single(
+            CalledIn(save).Where(called => called.Name == CompressMethod),
+            "replay compression");
     }
 
     private static List<MethodDef> CalledIn(MethodDef method)

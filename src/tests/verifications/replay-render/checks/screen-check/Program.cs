@@ -11,6 +11,7 @@ namespace ScreenCheck
     // fill, finish <osu folder> <game folder> <replay> <map> <ffmpeg>
     // scores <osu folder> <patched neki.exe> <work folder>
     // fetch <osu folder> <patched neki.exe> <replay that is online> <work folder>
+    // new <osu folder> <patched neki.exe> <replay> <work folder>
     public static class Program
     {
         [STAThread]
@@ -46,6 +47,10 @@ namespace ScreenCheck
                     break;
                 case "fetch":
                     FetchCheck.Run(arguments[1], arguments[2],
+                        arguments[3], arguments[4], report);
+                    break;
+                case "new":
+                    NewPlayCheck.Run(arguments[1], arguments[2],
                         arguments[3], arguments[4], report);
                     break;
             }
