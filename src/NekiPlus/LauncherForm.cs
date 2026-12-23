@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using NekiPlus.Core;
 
 namespace NekiPlus;
@@ -8,7 +7,6 @@ public sealed class LauncherForm : Form
     private const string Title = "nekiplus";
     private const string Tagline = "a patcher for your neki client";
     private const string LaunchText = "launch";
-    private const string PreparingText = "preparing…";
 
     private static readonly Size WindowSize = new Size(410, 450);
     private static readonly Rectangle UpdateFace = new Rectangle(16, 14, 176, 26);
@@ -19,10 +17,9 @@ public sealed class LauncherForm : Form
     private static readonly Rectangle EditFace = new Rectangle(344, 200, 38, 38);
     private static readonly Rectangle HintArea = new Rectangle(28, 248, 354, 20);
     private static readonly Rectangle SwitchFace = new Rectangle(85, 290, 240, 30);
-    private static readonly Rectangle LaunchFace = new Rectangle(125, 348, 160, 44);
+    private static readonly Rectangle LaunchFace = new Rectangle(95, 348, 220, 44);
 
     private readonly string launcherFolder;
-    private readonly PatchedGame game;
     private readonly NekiWindowChoice nekiWindow;
     private readonly NekiWindowSwitch nekiWindowSwitch = new NekiWindowSwitch();
     private readonly LocationPill location = new LocationPill();
@@ -31,6 +28,7 @@ public sealed class LauncherForm : Form
     private readonly LaunchButton launch = new LaunchButton();
     private readonly UpdateChip updateChip = new UpdateChip();
     private readonly UpdateFlow updates;
+    private readonly LaunchFlow launches;
     private readonly Fade entrance = new Fade(Fade.EnterMs);
     private bool cornersRounded;
     private string? nekiExePath;
@@ -38,8 +36,9 @@ public sealed class LauncherForm : Form
     public LauncherForm(string launcherFolder)
     {
         this.launcherFolder = launcherFolder;
-        game = new PatchedGame(Path.Combine(launcherFolder, "game"));
+        PatchedGame game = new PatchedGame(Path.Combine(launcherFolder, "game"));
         nekiWindow = new NekiWindowChoice(game.IniPath);
+        launches = new LaunchFlow(launch, game, nekiWindow);
         updates = new UpdateFlow(updateChip, Environment.ProcessPath!);
 
         Text = Title;
@@ -90,6 +89,7 @@ public sealed class LauncherForm : Form
         {
             entrance.Dispose();
             updates.Dispose();
+            launches.Dispose();
         }
         base.Dispose(disposing);
     }
@@ -139,7 +139,7 @@ public sealed class LauncherForm : Form
     private void AddLaunchButton()
     {
         launch.Bounds = PaintedButton.BoundsAround(LaunchFace);
-        launch.Text = LaunchText;
+        launch.ShowReady(LaunchText);
         launch.TabIndex = 0;
         launch.Click += async (_, _) => await LaunchAsync();
         Controls.Add(launch);
@@ -226,39 +226,26 @@ public sealed class LauncherForm : Form
         ClearHint();
         try
         {
-            await Task.Run(() => PrepareGame(originalExe));
-            StartGame();
+            await launches.RunAsync(originalExe);
             Close();
+        }
+        catch (OperationCanceledException) when (IsDisposed)
+        {
+            return;
         }
         catch (Exception error)
         {
             ShowProblem("Couldn't launch: " + error.Message);
+            launch.ShowReady(LaunchText);
             SetBusy(false);
         }
     }
 
-    private void PrepareGame(string originalExe)
-    {
-        game.Prepare(originalExe);
-        nekiWindow.Apply();
-    }
-
     private void SetBusy(bool busy)
     {
-        launch.Text = busy ? PreparingText : LaunchText;
         launch.Enabled = !busy;
         edit.Enabled = !busy;
         nekiWindowSwitch.Enabled = !busy;
-    }
-
-    private void StartGame()
-    {
-        ProcessStartInfo start = new ProcessStartInfo(game.ExePath)
-        {
-            WorkingDirectory = Path.GetDirectoryName(game.ExePath)!,
-            UseShellExecute = true,
-        };
-        Process.Start(start);
     }
 
     private void DragWindow(object? sender, MouseEventArgs e)

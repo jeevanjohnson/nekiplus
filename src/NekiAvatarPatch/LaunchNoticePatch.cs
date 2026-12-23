@@ -6,6 +6,7 @@ namespace NekiAvatarPatch;
 public static class LaunchNoticePatch
 {
     public const string Message = "you've successfully launched nekiplus!";
+    public const string MenuOpenSignal = "nekiplus-menu-open";
     public const string ShownFlagName = "NekiPlusLaunchNoticeShown";
     public const int DurationMs = 6000;
 
@@ -13,15 +14,17 @@ public static class LaunchNoticePatch
     private const string MenuSound = "bgm_welcome_circles";
     private const string ColorGetterName = "get_LightSkyBlue";
 
-    public static void Apply(ModuleDefMD module)
+    public static void Apply(ModuleDefMD module, ModuleDefMD runtime)
     {
         IMethod showNotice = FindShowNotice(module);
         IMethod noticeColor = FindColorGetter(showNotice);
+        IMethod sendSignal = GameRuntime.Method(module, runtime, "LaunchSignal", "Send");
         MethodDef menuStart = FindMenuStart(module);
         FieldDef shownFlag = AddShownFlag(module, menuStart.DeclaringType);
 
         IList<Instruction> body = menuStart.Body.Instructions;
-        List<Instruction> notice = BuildNotice(showNotice, noticeColor, shownFlag, body[0]);
+        List<Instruction> notice =
+            BuildNotice(showNotice, noticeColor, sendSignal, shownFlag, body[0]);
         for (int index = 0; index < notice.Count; index++)
         {
             body.Insert(index, notice[index]);
@@ -94,6 +97,7 @@ public static class LaunchNoticePatch
     private static List<Instruction> BuildNotice(
         IMethod showNotice,
         IMethod noticeColor,
+        IMethod sendSignal,
         FieldDef shownFlag,
         Instruction originalStart)
     {
@@ -108,6 +112,8 @@ public static class LaunchNoticePatch
             Instruction.Create(OpCodes.Ldc_I4, DurationMs),
             Instruction.Create(OpCodes.Ldnull),
             Instruction.Create(OpCodes.Call, showNotice),
+            Instruction.Create(OpCodes.Ldstr, MenuOpenSignal),
+            Instruction.Create(OpCodes.Call, sendSignal),
         };
     }
 }

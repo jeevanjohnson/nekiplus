@@ -12,8 +12,9 @@ public static class NekiPatcher
         AvatarHostPatch.Apply(module);
         AvatarGatePatch.Apply(module);
         RowAvatarOwnerPatch.Apply(module);
-        LaunchNoticePatch.Apply(module);
-        RankingsPatch.Apply(module, GameRuntime.Load());
+        ModuleDefMD runtime = GameRuntime.Load();
+        LaunchNoticePatch.Apply(module, runtime);
+        RankingsPatch.Apply(module, runtime);
 
         ModuleWriterOptions options = new ModuleWriterOptions(module);
         options.MetadataOptions.Flags |= MetadataFlags.PreserveAll;

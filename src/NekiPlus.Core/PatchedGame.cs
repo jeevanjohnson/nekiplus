@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using NekiAvatarPatch;
+using NekiPlus.Core.Launching;
 
 namespace NekiPlus.Core;
 
@@ -23,34 +24,48 @@ public sealed class PatchedGame
 
     public string RuntimePath => Path.Combine(gameFolder, GameRuntime.FileName);
 
-    public PrepareResult Prepare(string originalExe)
+    public PrepareResult Prepare(string originalExe, LaunchProgress? progress = null)
     {
         string originalFolder = Path.GetDirectoryName(originalExe)!;
         Directory.CreateDirectory(gameFolder);
 
-        bool copiedData = CopyDataOnce(originalFolder);
+        bool needsData = !Directory.Exists(DataPath);
+        string wantedStamp = Stamp(originalExe);
+        bool needsPatch = IsStale(wantedStamp);
+        progress?.Plan(copiesFiles: needsData, patchesNeki: needsPatch);
+
+        if (needsData)
+        {
+            progress?.Start(LaunchStep.CopyingFiles);
+            CopyData(originalFolder, progress);
+        }
         CopyIniOnce(originalFolder);
-        bool patched = PatchIfStale(originalExe);
+        if (needsPatch)
+        {
+            progress?.Start(LaunchStep.PatchingNeki);
+            Patch(originalExe, wantedStamp);
+        }
         WriteRuntimeIfChanged();
 
-        return new PrepareResult(copiedData, patched);
+        return new PrepareResult(needsData, needsPatch);
     }
 
-    private bool CopyDataOnce(string originalFolder)
+    private string DataPath => Path.Combine(gameFolder, DataName);
+
+    private string StampPath => Path.Combine(gameFolder, StampName);
+
+    private void CopyData(string originalFolder, LaunchProgress? progress)
     {
-        string target = Path.Combine(gameFolder, DataName);
-        if (Directory.Exists(target))
-        {
-            return false;
-        }
-        string partial = target + ".partial";
+        string partial = DataPath + ".partial";
         if (Directory.Exists(partial))
         {
             Directory.Delete(partial, recursive: true);
         }
-        CopyFolder(Path.Combine(originalFolder, DataName), partial);
-        Directory.Move(partial, target);
-        return true;
+        FolderCopy.Copy(
+            Path.Combine(originalFolder, DataName),
+            partial,
+            part => progress?.ReportCopied(part));
+        Directory.Move(partial, DataPath);
     }
 
     private void CopyIniOnce(string originalFolder)
@@ -63,23 +78,20 @@ public sealed class PatchedGame
         }
     }
 
-    private bool PatchIfStale(string originalExe)
+    private bool IsStale(string wantedStamp)
     {
-        string wantedStamp = Stamp(originalExe);
-        string stampPath = Path.Combine(gameFolder, StampName);
         bool upToDate = File.Exists(ExePath)
-            && File.Exists(stampPath)
-            && File.ReadAllText(stampPath) == wantedStamp;
-        if (upToDate)
-        {
-            return false;
-        }
+            && File.Exists(StampPath)
+            && File.ReadAllText(StampPath) == wantedStamp;
+        return !upToDate;
+    }
 
+    private void Patch(string originalExe, string wantedStamp)
+    {
         string fresh = ExePath + ".new";
         NekiPatcher.Patch(originalExe, fresh);
         File.Move(fresh, ExePath, overwrite: true);
-        File.WriteAllText(stampPath, wantedStamp);
-        return true;
+        File.WriteAllText(StampPath, wantedStamp);
     }
 
     // The patched exe calls into this library, so it must always match the patcher that made the exe.
@@ -97,19 +109,6 @@ public sealed class PatchedGame
     {
         byte[] hash = SHA256.HashData(File.ReadAllBytes(originalExe));
         return Convert.ToHexString(hash) + " " + NekiPatcher.BuildId();
-    }
-
-    private static void CopyFolder(string source, string target)
-    {
-        Directory.CreateDirectory(target);
-        foreach (string file in Directory.GetFiles(source))
-        {
-            File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
-        }
-        foreach (string folder in Directory.GetDirectories(source))
-        {
-            CopyFolder(folder, Path.Combine(target, Path.GetFileName(folder)));
-        }
     }
 }
 

@@ -21,7 +21,9 @@ once per launch, the first time the main menu opens.
   (any dnlib or ilspycmd dump of `Initialize`).
 - Expect: the first nine instructions are `ldsfld flag`, `brtrue <original start>`,
   `ldc.i4.1`, `stsfld flag`, `ldstr` message, `call get_LightSkyBlue`, `ldc.i4 6000`,
-  `ldnull`, `call` notification method; the original body follows unchanged.
+  `ldnull`, `call` notification method. Next come `ldstr "nekiplus-menu-open"` and
+  `call LaunchSignal.Send`, which tell the launcher the menu is open; the original
+  body follows unchanged.
 - Control: the original exe has no `NekiPlusLaunchNoticeShown` field.
 
 ### C2

@@ -23,6 +23,7 @@ public static class Palette
     public static readonly Color GhostHover = Color.FromArgb(17, 255, 255, 255);
     public static readonly Color AccentGlass = Color.FromArgb(20, 168, 199, 250);
     public static readonly Color AccentGlassHover = Color.FromArgb(38, 168, 199, 250);
+    public static readonly Color ProgressFill = Color.FromArgb(87, 168, 199, 250);
     public static readonly Color AccentLine = Color.FromArgb(89, 168, 199, 250);
     public static readonly Color AccentLineHover = Color.FromArgb(150, 168, 199, 250);
     public static readonly Color Clear = Color.FromArgb(0, 255, 255, 255);
