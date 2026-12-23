@@ -10,6 +10,8 @@ public sealed class RenderQueueTests : IDisposable
     private readonly string folder = Directory.CreateDirectory(Path.Combine(
         Path.GetTempPath(), "nekiplus-queue-" + Guid.NewGuid())).FullName;
     private readonly GameFiles files;
+    private readonly FakeNeki.Starts starts = new FakeNeki.Starts();
+    private bool pausesInPlay;
 
     public RenderQueueTests()
     {
@@ -160,6 +162,149 @@ public sealed class RenderQueueTests : IDisposable
         Assert.Equal("someone else's", File.ReadAllText(task.OutputPath));
     }
 
+    [Fact]
+    public void A_whole_video_is_kept_when_neki_was_closed_right_after_it()
+    {
+        RenderQueue queue = NewQueue();
+        RenderTask first = queue.Add(Order(1280, music: 11), "ffmpeg", Encoder.X264, 60);
+        queue.Add(Order(1920, music: 22), "ffmpeg", Encoder.X264, 60);
+        NextRunning(queue).FinishVideo();
+
+        RenderTask left = Assert.Single(NewQueue().Tasks);
+
+        Assert.Equal("a whole video", File.ReadAllText(first.OutputPath));
+        Assert.Equal(1920, left.Ticket.Job.Width);
+        Assert.Empty(Directory.GetFiles(ExportFolder, "*.json"));
+    }
+
+    [Fact]
+    public void Videos_render_one_after_the_other_and_a_failed_one_does_not_stop_the_rest()
+    {
+        RenderQueue queue = NewQueue();
+        RenderTask first = queue.Add(Order(1280, music: 11), "ffmpeg", Encoder.X264, 60);
+        RenderTask second = queue.Add(Order(1920, music: 22), "ffmpeg", Encoder.X264, 60);
+        FakeNeki neki = NextRunning(queue);
+        neki.Say("progress 0.5000 60.0");
+        Assert.Equal((0.5, first), (first.Share, queue.Current));
+        neki.Say("failed no luck");
+        queue.Update(isPlaying: false);
+
+        Assert.Equal((JobState.Failed, "no luck"), (first.State, first.Problem));
+        Assert.Same(first, queue.LastEnded);
+        FakeNeki next = NextRunning(queue);
+        Assert.Equal(1920, next.Job.Width);
+        Assert.False(File.Exists(first.Ticket.ReplayCopy));
+        next.FinishVideo("12345");
+        next.Say("done");
+        queue.Update(isPlaying: false);
+        Assert.Equal((JobState.Done, 5L), (second.State, second.Bytes));
+        queue.WaitForCleanUp();
+        Assert.True(File.Exists(second.OutputPath));
+        Assert.False(File.Exists(second.Ticket.ReplayCopy));
+        Assert.Empty(NewQueue().Tasks);
+    }
+
+    [Fact]
+    public void A_render_pauses_while_the_player_plays()
+    {
+        pausesInPlay = true;
+        RenderQueue queue = NewQueue();
+        RenderTask task = queue.Add(Order(1280, music: 11), "ffmpeg", Encoder.X264, 60);
+        FakeNeki neki = NextRunning(queue);
+
+        queue.Update(isPlaying: true);
+        Assert.True(neki.IsSuspended && task.IsPaused);
+        queue.Update(isPlaying: false);
+        Assert.False(neki.IsSuspended || task.IsPaused);
+        queue.CancelAll();
+        queue.WaitForCleanUp();
+    }
+
+    [Fact]
+    public void A_cancelled_render_leaves_nothing_and_the_next_one_starts()
+    {
+        RenderQueue queue = NewQueue();
+        RenderTask first = queue.Add(Order(1280, music: 11), "ffmpeg", Encoder.X264, 60);
+        queue.Add(Order(1920, music: 22), "ffmpeg", Encoder.X264, 60);
+        FakeNeki neki = NextRunning(queue);
+        File.WriteAllText(first.OutputPath, "half a video");
+
+        queue.Remove(first);
+        FakeNeki next = NextRunning(queue);
+
+        Assert.True(neki.IsClosed);
+        Assert.False(File.Exists(first.OutputPath));
+        Assert.False(File.Exists(first.Ticket.ReplayCopy));
+        Assert.Equal(1920, next.Job.Width);
+        queue.CancelAll();
+        queue.WaitForCleanUp();
+        Assert.Empty(Directory.GetFiles(ExportFolder, "job.json"));
+        Assert.Empty(NewQueue().Tasks);
+    }
+
+    [Fact]
+    public void Finish_later_keeps_the_replay_and_drops_the_half_a_video()
+    {
+        RenderQueue queue = NewQueue();
+        RenderTask task = queue.Add(Order(1280, music: 11), "ffmpeg", Encoder.X264, 60);
+        FakeNeki neki = NextRunning(queue);
+        File.WriteAllText(task.OutputPath, "half a video");
+
+        queue.Stop();
+        queue.WaitForCleanUp();
+
+        Assert.True(neki.IsClosed);
+        Assert.False(File.Exists(task.OutputPath));
+        Assert.True(File.Exists(task.Ticket.ReplayCopy));
+        queue.Update(isPlaying: false);
+        Assert.Equal(JobState.Waiting, task.State);
+        RenderTask again = Assert.Single(NewQueue().Tasks);
+        Assert.Equal((JobState.Waiting, task.OutputPath), (again.State, again.OutputPath));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Finish_later_does_not_repeat_a_video_that_just_finished(bool saysDone)
+    {
+        RenderQueue queue = NewQueue();
+        RenderTask task = queue.Add(Order(1280, music: 11), "ffmpeg", Encoder.X264, 60);
+        FakeNeki neki = NextRunning(queue);
+        neki.FinishVideo();
+        if (saysDone)
+        {
+            neki.Say("done");
+        }
+
+        queue.Stop();
+        queue.WaitForCleanUp();
+
+        Assert.Equal("a whole video", File.ReadAllText(task.OutputPath));
+        Assert.Empty(NewQueue().Tasks);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_speed_test_gives_an_estimate_only_when_its_video_is_done(bool isDone)
+    {
+        Benchmark benchmark = new Benchmark(
+            files, Order(1280, music: 11), "ffmpeg", Encoder.X264, starts.Start);
+        FakeNeki neki = starts.Next();
+        neki.WaitUntilRunning();
+        neki.Say("progress 0.5000 240.0");
+        benchmark.Update();
+        neki.FinishVideo();
+        neki.Say(isDone ? "done" : "failed no luck");
+
+        benchmark.Update();
+
+        Assert.True(benchmark.HasEnded);
+        Assert.Equal(isDone, benchmark.Result != null);
+        Assert.True(neki.Folder.WaitUntilFree(TimeSpan.FromSeconds(10)));
+        Assert.False(File.Exists(neki.Job.OutputPath));
+    }
+
     public void Dispose()
     {
         Directory.Delete(folder, true);
@@ -172,12 +317,23 @@ public sealed class RenderQueueTests : IDisposable
             task.Ticket.ReplayCopy, task.Ticket.GuessedSeconds)).ToList();
     }
 
+    private string ExportFolder => Path.Combine(files.WorkFolder, "export");
+
     private RenderQueue NewQueue()
     {
         return new RenderQueue(files, new LiveSettings(new Dictionary<string, object>
         {
             [LiveSettings.NameKey] = "{title}",
-        }));
+            [LiveSettings.PauseKey] = pausesInPlay ? "1" : "0",
+        }), starts.Start);
+    }
+
+    private FakeNeki NextRunning(RenderQueue queue)
+    {
+        queue.Update(isPlaying: false);
+        FakeNeki neki = starts.Next();
+        neki.WaitUntilRunning();
+        return neki;
     }
 
     private RenderOrder Order(int width, int music)

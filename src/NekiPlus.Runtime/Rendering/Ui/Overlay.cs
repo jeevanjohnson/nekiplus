@@ -189,6 +189,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
         {
             exits = true;
             endRenders();
+            queue.WaitForCleanUp();
             game.Exit();
         }
 

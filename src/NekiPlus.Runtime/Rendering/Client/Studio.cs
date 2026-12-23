@@ -231,7 +231,8 @@ namespace NekiPlus.Runtime.Rendering.Client
             {
                 needsBenchmark = false;
                 benchmark = new Benchmark(
-                    files, Order(), Tools!.Ffmpeg!, PickedEncoder);
+                    files, Order(), Tools!.Ffmpeg!, PickedEncoder,
+                    WorkerProcess.Start);
             }
         }
 

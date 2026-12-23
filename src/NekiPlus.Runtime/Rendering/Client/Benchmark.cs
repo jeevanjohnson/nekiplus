@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Threading.Tasks;
 using NekiPlus.Runtime.Rendering.Jobs;
 
 namespace NekiPlus.Runtime.Rendering.Client
@@ -12,25 +11,24 @@ namespace NekiPlus.Runtime.Rendering.Client
         private const int LengthMs = 2000;
         private const double MsPerSecond = 1000.0;
 
-        private readonly WorkerFolder folder;
         private readonly RenderOrder order;
         private readonly string output;
-        private readonly Task<string> preparing;
         private readonly Stopwatch clock = new Stopwatch();
-        private WorkerProcess? worker;
+        private readonly HiddenNeki run;
         private double startSeconds;
         private double lastSpeed;
 
         public Benchmark(GameFiles files, RenderOrder wanted,
-            string ffmpeg, Encoder encoder)
+            string ffmpeg, Encoder encoder, ProcessStarter start)
         {
             order = Middle(wanted);
-            folder = new WorkerFolder(files, FolderName);
             output = Path.Combine(files.WorkFolder, FolderName + ".mp4");
             WorkerJob job =
                 order.ToJob(ffmpeg, encoder, output, string.Empty);
-            preparing = Task.Run(() => folder.Prepare(job, order.Choices,
-                order.Settings, order.Score.Replay.Path));
+            run = new HiddenNeki(new WorkerFolder(files, FolderName),
+                new RunRequest(job, order.Choices, order.Settings,
+                    order.Score.Replay.Path),
+                isBackground: true, start);
         }
 
         public Estimate? Result { get; private set; }
@@ -39,33 +37,33 @@ namespace NekiPlus.Runtime.Rendering.Client
 
         public void Update()
         {
-            if (HasEnded || !preparing.IsCompleted)
+            RunState state = run.State;
+            if (HasEnded || state == RunState.Preparing)
             {
                 return;
             }
-            if (worker == null)
-            {
-                Launch();
-                return;
-            }
-            if (worker.FramesPerSecond > 0)
+            clock.Start();
+            double speed = run.News.FramesPerSecond;
+            if (speed > 0)
             {
                 startSeconds = startSeconds > 0
                     ? startSeconds : clock.Elapsed.TotalSeconds;
-                lastSpeed = Math.Max(lastSpeed, worker.FramesPerSecond);
+                lastSpeed = Math.Max(lastSpeed, speed);
             }
-            if (worker.HasEnded)
+            if (state == RunState.Done)
             {
                 Measure();
+            }
+            if (state != RunState.Running)
+            {
+                Dispose();
             }
         }
 
         public void Dispose()
         {
             HasEnded = true;
-            worker?.Dispose();
-            preparing.ContinueWith(_ => { }, TaskScheduler.Default);
-            RenderTask.DeleteIfThere(output);
+            run.End(output);
         }
 
         private static RenderOrder Middle(RenderOrder wanted)
@@ -95,24 +93,11 @@ namespace NekiPlus.Runtime.Rendering.Client
             return startMs;
         }
 
-        private void Launch()
-        {
-            try
-            {
-                worker = new WorkerProcess(folder, preparing.Result, true);
-                clock.Start();
-            }
-            catch (Exception)
-            {
-                HasEnded = true;
-            }
-        }
-
         private void Measure()
         {
             double total = clock.Elapsed.TotalSeconds;
             FileInfo video = new FileInfo(output);
-            if (worker!.IsDone && video.Exists)
+            if (video.Exists)
             {
                 double frames =
                     order.Seconds * order.Choices.FramesPerSecond;
@@ -122,7 +107,6 @@ namespace NekiPlus.Runtime.Rendering.Client
                     startSeconds > 0 ? startSeconds : total,
                     speed, video.Length, order.Seconds);
             }
-            Dispose();
         }
     }
 }

@@ -81,6 +81,7 @@ namespace ScreenCheck
             Wait(1, () => false);
             Save("10 waiting");
             queue!.CancelAll();
+            queue.WaitForCleanUp();
             page!.Closed();
         }
 

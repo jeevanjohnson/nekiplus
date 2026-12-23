@@ -108,8 +108,6 @@ namespace NekiPlus.Runtime.Rendering.Client
                 sinceChange.Reset();
                 Start();
             }
-            shown?.Update();
-            next?.Update();
             if (next?.Problem != null)
             {
                 Applying = NoParts;

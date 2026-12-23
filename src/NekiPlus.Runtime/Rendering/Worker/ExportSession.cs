@@ -175,6 +175,7 @@ namespace NekiPlus.Runtime.Rendering
         private void Finish()
         {
             recorder!.Finish();
+            RenderMode.MarkFinished();
             WorkerReport.Sound(recorder.Sound);
             WorkerReport.Score(game.LastScore());
             WorkerReport.Done();

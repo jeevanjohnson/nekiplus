@@ -1,26 +1,21 @@
 using System;
 using System.Collections.Generic;
-using System.Threading.Tasks;
 using NekiPlus.Runtime.Rendering.Audio;
 using NekiPlus.Runtime.Rendering.Jobs;
+using NekiPlus.Runtime.Rendering.Messages;
 using NekiPlus.Runtime.Rendering.Video;
 
 namespace NekiPlus.Runtime.Rendering.Client
 {
     public sealed class Preview : IDisposable
     {
-        private readonly WorkerFolder folder;
-        private readonly Task<string> preparing;
-        private WorkerProcess? worker;
-        private bool isPaused;
+        private readonly HiddenNeki run;
         private RenderChoices choices;
         private int volume;
 
         public Preview(WorkerFolder folder, RenderOrder order,
             int width, int height, int startMs, int volume, bool isPaused)
         {
-            this.folder = folder;
-            this.isPaused = isPaused;
             this.volume = volume;
             choices = order.Choices;
             StartedWith = order.Choices;
@@ -41,8 +36,11 @@ namespace NekiPlus.Runtime.Rendering.Client
                 ShowKeys = order.Choices.Look.ShowKeys,
                 ShowMods = order.Choices.Look.ShowMods,
             };
-            preparing = Task.Run(() => folder.Prepare(job, order.Choices,
-                order.Settings, order.Score.Replay.Path));
+            run = new HiddenNeki(folder, new RunRequest(job, order.Choices,
+                order.Settings, order.Score.Replay.Path),
+                isBackground: false, WorkerProcess.Start);
+            Pause(isPaused);
+            Show(choices);
         }
 
         public PictureShare Pictures { get; }
@@ -51,43 +49,18 @@ namespace NekiPlus.Runtime.Rendering.Client
 
         public RenderChoices StartedWith { get; }
 
-        public ReplayMistakes? Mistakes => worker?.Mistakes;
+        public ReplayMistakes? Mistakes => run.News.Mistakes;
 
-        public double? Speed => worker?.Speed;
+        public double? Speed => run.News.Speed;
 
-        public SoundReading? Sound => worker?.Sound;
+        public SoundReading? Sound => run.News.Sound;
 
-        public string? Problem { get; private set; }
-
-        public void Update()
-        {
-            if (worker != null)
-            {
-                Problem ??= worker.Problem;
-                return;
-            }
-            if (Problem != null || !preparing.IsCompleted)
-            {
-                return;
-            }
-            try
-            {
-                worker = new WorkerProcess(
-                    folder, preparing.GetAwaiter().GetResult(), false);
-                Pause(isPaused);
-                Show(choices);
-            }
-            catch (Exception problem)
-            {
-                Problem = problem.Message;
-            }
-        }
+        public string? Problem =>
+            run.State == RunState.Failed ? run.Problem : null;
 
         public void Pause(bool paused)
         {
-            isPaused = paused;
-            worker?.Send(paused
-                ? CommandReader.PauseWord : CommandReader.PlayWord);
+            run.Tell(CommandLines.Pause(paused));
         }
 
         public void Show(RenderChoices wanted)
@@ -97,25 +70,25 @@ namespace NekiPlus.Runtime.Rendering.Client
             foreach (KeyValuePair<string, int> pair
                 in WorkerSettings.Live(wanted))
             {
-                worker?.Send(CommandReader.Set(pair.Key, pair.Value));
+                run.Tell(CommandLines.Set(pair.Key, pair.Value));
             }
         }
 
         public void SetVolume(int percent)
         {
             volume = percent;
-            worker?.Send(CommandReader.Set(WorkerSettings.OutputKey,
+            run.Tell(CommandLines.Set(WorkerSettings.OutputKey,
                 WorkerSettings.OutputLevel(choices, percent)));
         }
 
         public void Seek(int songMs)
         {
-            worker?.Send(CommandReader.Seek(songMs));
+            run.Tell(CommandLines.Seek(songMs));
         }
 
         public void Dispose()
         {
-            worker?.Dispose();
+            run.End();
             Pictures.Dispose();
         }
     }

@@ -1,9 +1,8 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
 using NekiPlus.Runtime.Rendering.Audio;
+using NekiPlus.Runtime.Rendering.Jobs;
 using NekiPlus.Runtime.Rendering.Video;
 
 namespace NekiPlus.Runtime.Rendering.Client
@@ -15,15 +14,17 @@ namespace NekiPlus.Runtime.Rendering.Client
         private const double LeastShareToGuess = 0.01;
 
         private readonly WorkerFolder folder;
+        private readonly ProcessStarter start;
         private readonly Stopwatch renderClock = new Stopwatch();
         private readonly Stopwatch diskClock = Stopwatch.StartNew();
-        private Task<string>? preparing;
-        private WorkerProcess? worker;
+        private HiddenNeki? run;
 
-        public RenderTask(RenderTicket ticket, WorkerFolder folder)
+        public RenderTask(RenderTicket ticket, WorkerFolder folder,
+            ProcessStarter start)
         {
             Ticket = ticket;
             this.folder = folder;
+            this.start = start;
             Pictures = new PictureShare(ticket.Job.PictureShare);
         }
 
@@ -37,12 +38,12 @@ namespace NekiPlus.Runtime.Rendering.Client
 
         public string Problem { get; private set; } = string.Empty;
 
-        public double Share => worker?.Share ?? 0;
+        public double Share => run?.News.Share ?? 0;
 
-        public double FramesPerSecond => worker?.FramesPerSecond ?? 0;
+        public double FramesPerSecond => run?.News.FramesPerSecond ?? 0;
 
         // Known once the video is done.
-        public SoundReading? Sound => worker?.Sound;
+        public SoundReading? Sound => run?.News.Sound;
 
         public long Bytes { get; private set; }
 
@@ -63,44 +64,38 @@ namespace NekiPlus.Runtime.Rendering.Client
             }
         }
 
-        public void Start()
+        public void Start(bool isBackground)
         {
             State = JobState.Rendering;
-            preparing = Task.Run(() =>
-            {
-                Directory.CreateDirectory(
-                    Path.GetDirectoryName(OutputPath)!);
-                return folder.Prepare(Ticket.Job, Ticket.Choices,
-                    Ticket.Settings, Ticket.ReplayCopy);
-            });
+            run = new HiddenNeki(folder, new RunRequest(Ticket.Job,
+                Ticket.Choices, Ticket.Settings, Ticket.ReplayCopy),
+                isBackground, start);
         }
 
-        public void Update(bool isBackground, bool pauses)
+        public void Update(bool pauses)
         {
             if (State != JobState.Rendering)
             {
                 return;
             }
-            if (worker == null)
+            run!.Pause(pauses);
+            switch (run.State)
             {
-                Launch(isBackground);
-                return;
-            }
-            IsPaused = pauses;
-            worker.Suspend(pauses);
-            TimeRender();
-            if (worker.IsDone)
-            {
-                Bytes = new FileInfo(OutputPath).Length;
-                End(JobState.Done, string.Empty);
-            }
-            else if (worker.Problem != null)
-            {
-                End(JobState.Failed, worker.Problem);
-            }
-            else if (IsDriveFull())
-            {
-                End(JobState.Failed, "the drive ran out of space.");
+                case RunState.Running:
+                    IsPaused = pauses;
+                    TimeRender();
+                    if (IsDriveFull())
+                    {
+                        End(JobState.Failed,
+                            "the drive ran out of space.");
+                    }
+                    break;
+                case RunState.Done:
+                    Finish();
+                    break;
+                case RunState.Failed:
+                    End(JobState.Failed, run.Problem);
+                    break;
             }
         }
 
@@ -112,44 +107,31 @@ namespace NekiPlus.Runtime.Rendering.Client
         // Goes back to waiting, so the next neki starts it over.
         public void PutBack()
         {
-            StopWorker();
+            renderClock.Stop();
+            run!.End();
+            run = null;
             State = JobState.Waiting;
         }
 
         public void SetBackground(bool isBackground)
         {
-            worker?.SetBackground(isBackground);
+            run?.SetBackground(isBackground);
         }
 
         public void Dispose()
         {
-            if (State == JobState.Rendering)
+            if (IsLeft)
             {
                 End(JobState.Failed, "cancelled.");
-            }
-            if (State == JobState.Waiting)
-            {
-                DeleteIfThere(Ticket.ReplayCopy);
             }
             Pictures.Dispose();
         }
 
-        private void Launch(bool isBackground)
+        private void Finish()
         {
-            if (preparing == null || !preparing.IsCompleted)
-            {
-                return;
-            }
-            try
-            {
-                worker = new WorkerProcess(
-                    folder, preparing.GetAwaiter().GetResult(),
-                    isBackground);
-            }
-            catch (Exception problem)
-            {
-                End(JobState.Failed, problem.Message);
-            }
+            FileInfo video = new FileInfo(OutputPath);
+            Bytes = video.Exists ? video.Length : 0;
+            End(JobState.Done, string.Empty);
         }
 
         private void TimeRender()
@@ -158,7 +140,7 @@ namespace NekiPlus.Runtime.Rendering.Client
             {
                 renderClock.Stop();
             }
-            else if (worker!.Share > 0)
+            else if (Share > 0)
             {
                 renderClock.Start();
             }
@@ -177,42 +159,15 @@ namespace NekiPlus.Runtime.Rendering.Client
 
         private void End(JobState state, string problem)
         {
-            bool wasRendering = State == JobState.Rendering;
             State = state;
             Problem = problem;
-            if (wasRendering)
-            {
-                StopWorker();
-            }
-            DeleteIfThere(Ticket.ReplayCopy);
-        }
-
-        private void StopWorker()
-        {
             renderClock.Stop();
-            worker?.Dispose();
-            if (worker != null && State != JobState.Done)
+            if (run != null)
             {
-                DeleteIfThere(OutputPath);
+                run.End(Ticket.ReplayCopy);
+                return;
             }
-            folder.ForgetJob();
-        }
-
-        public static void DeleteIfThere(string path)
-        {
-            const int tries = 20;
-            const int waitMs = 100;
-            for (int attempt = 1; File.Exists(path); attempt++)
-            {
-                try
-                {
-                    File.Delete(path);
-                }
-                catch (IOException) when (attempt < tries)
-                {
-                    Thread.Sleep(waitMs);
-                }
-            }
+            PatientDelete.Try(Ticket.ReplayCopy);
         }
     }
 }

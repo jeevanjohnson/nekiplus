@@ -1,76 +1,58 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
-using System.Linq;
-using NekiPlus.Runtime.Rendering.Audio;
+using System.Threading.Tasks;
 
 namespace NekiPlus.Runtime.Rendering.Client
 {
-    public sealed class WorkerProcess : IDisposable
+    public sealed class WorkerProcess : IHiddenProcess
     {
-        private const string NoReason = "The hidden neki closed too early.";
-
         private readonly Process process;
         private readonly ProcessGroup group;
+        private readonly Action<string?> hear;
         private bool isSuspended;
-        private IReadOnlyList<int> sliderBreaks = new int[0];
+        private Task sent = Task.CompletedTask;
 
-        public WorkerProcess(
-            WorkerFolder folder, string replay, bool isBackground)
+        private WorkerProcess(WorkerFolder folder, string replay,
+            bool isBackground, Action<string?> hear)
         {
-            ProcessStartInfo start = new ProcessStartInfo(
-                folder.Executable, "\"" + replay + "\"")
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                WorkingDirectory =
-                    Path.GetDirectoryName(folder.Executable)!,
-            };
-            start.EnvironmentVariables[RenderMode.JobVariable] =
-                folder.JobPath;
+            this.hear = hear;
             group = new ProcessGroup(isBackground);
             process = new Process
             {
-                StartInfo = start,
+                StartInfo = StartOf(folder, replay),
                 EnableRaisingEvents = true,
             };
-            process.OutputDataReceived += (_, line) => Hear(line.Data);
-            process.Start();
-            group.Add(process);
-            process.BeginOutputReadLine();
+            process.OutputDataReceived += (_, line) => hear(line.Data);
         }
 
-        public double Share { get; private set; }
-
-        public double FramesPerSecond { get; private set; }
-
-        public ReplayMistakes? Mistakes { get; private set; }
-
-        public double? Speed { get; private set; }
-
-        public SoundReading? Sound { get; private set; }
-
-        public bool IsDone { get; private set; }
-
-        public string? Problem { get; private set; }
-
-        public bool HasEnded => IsDone || Problem != null;
-
-        public void Send(string command)
+        public static IHiddenProcess Start(WorkerFolder folder,
+            string replay, bool isBackground, Action<string?> hear)
         {
+            WorkerProcess worker = new WorkerProcess(
+                folder, replay, isBackground, hear);
             try
             {
-                process.StandardInput.WriteLine(command);
-                process.StandardInput.Flush();
+                worker.process.Start();
+                worker.group.Add(worker.process);
+                worker.process.BeginOutputReadLine();
+                return worker;
             }
-            catch (IOException)
+            catch
             {
-                Problem ??= NoReason;
+                // It may not be in the group yet.
+                Try(worker.process.Kill);
+                worker.Dispose();
+                throw;
             }
+        }
+
+        // A program that stopped listening makes a write wait for ever, so
+        // lines are written in the background, one after the other.
+        public void Send(string line)
+        {
+            sent = sent.ContinueWith(
+                _ => Write(line), TaskScheduler.Default);
         }
 
         public void SetBackground(bool isBackground)
@@ -95,6 +77,38 @@ namespace NekiPlus.Runtime.Rendering.Client
             process.Dispose();
         }
 
+        private void Write(string line)
+        {
+            try
+            {
+                process.StandardInput.WriteLine(line);
+                process.StandardInput.Flush();
+            }
+            catch (Exception problem) when (problem is IOException
+                || problem is InvalidOperationException)
+            {
+                hear(null);
+            }
+        }
+
+        private static ProcessStartInfo StartOf(
+            WorkerFolder folder, string replay)
+        {
+            ProcessStartInfo start = new ProcessStartInfo(
+                folder.Executable, "\"" + replay + "\"")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                WorkingDirectory =
+                    Path.GetDirectoryName(folder.Executable)!,
+            };
+            start.EnvironmentVariables[RenderMode.JobVariable] =
+                folder.Job.Path;
+            return start;
+        }
+
         private static void Try(Action action)
         {
             try
@@ -107,57 +121,6 @@ namespace NekiPlus.Runtime.Rendering.Client
             catch (System.ComponentModel.Win32Exception)
             {
             }
-        }
-
-        private void Hear(string? line)
-        {
-            if (line == null)
-            {
-                Problem ??= IsDone ? null : NoReason;
-                return;
-            }
-            string[] parts = line.Split(' ');
-            switch (parts[0])
-            {
-                case WorkerReport.ProgressWord:
-                    Share = Number(parts[1]);
-                    FramesPerSecond = Number(parts[2]);
-                    break;
-                case WorkerReport.SliderBreaksWord:
-                    sliderBreaks = Times(parts);
-                    break;
-                case WorkerReport.MissesWord:
-                    Mistakes = new ReplayMistakes(
-                        Times(parts), sliderBreaks);
-                    break;
-                case WorkerReport.SpeedWord:
-                    Speed = Number(parts[1]);
-                    break;
-                case WorkerReport.SoundWord:
-                    Sound = new SoundReading(
-                        Number(parts[1]), Number(parts[2]),
-                        Number(parts[3]), Number(parts[4]));
-                    break;
-                case WorkerReport.DoneWord:
-                    IsDone = true;
-                    break;
-                case WorkerReport.FailedWord:
-                    Problem = line.Substring(
-                        WorkerReport.FailedWord.Length).Trim();
-                    break;
-            }
-        }
-
-        private static List<int> Times(IEnumerable<string> parts)
-        {
-            return parts.Skip(1)
-                .Where(part => part.Length > 0)
-                .Select(part => (int)Number(part)).ToList();
-        }
-
-        private static double Number(string text)
-        {
-            return double.Parse(text, CultureInfo.InvariantCulture);
         }
     }
 }

@@ -48,8 +48,10 @@ class Preview:
     def listen(self) -> None:
         for line in self.process.stdout:
             word, *times = line.split()
-            if word in ("misses", "sliderbreaks"):
-                self.mistakes[word] = [int(time) for time in times]
+            if word == "mistakes":
+                breaks, misses = " ".join(times).split("|")
+                self.mistakes = {"sliderbreaks": [int(time) for time in breaks.split()],
+                                 "misses": [int(time) for time in misses.split()]}
             elif word == "sound":
                 self.sound = [float(number) for number in times]
 

@@ -9,16 +9,21 @@ namespace NekiPlus.Runtime.Rendering
     {
         public const string JobVariable = "NEKIPLUS_RENDER_JOB";
 
-        private static readonly string? JobFile =
+        private static readonly string? JobPath =
             Environment.GetEnvironmentVariable(JobVariable);
 
         public static WorkerJob? Job { get; } =
-            IsOn ? WorkerJob.Read(JobFile!) : null;
+            IsOn ? WorkerJob.Read(JobPath!) : null;
 
-        public static bool IsOn => !string.IsNullOrEmpty(JobFile);
+        public static bool IsOn => !string.IsNullOrEmpty(JobPath);
 
         public static bool IsExport { get; } =
             Job?.Kind == JobKind.Export;
+
+        public static void MarkFinished()
+        {
+            new JobFile(JobPath!).MarkFinished();
+        }
 
         // neki leaves a play for good right after its last note. A preview
         // stays, so the player can watch the end and go back.

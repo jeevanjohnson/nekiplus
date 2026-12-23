@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.Serialization;
 using NekiPlus.Runtime.Rendering.Jobs;
 
 namespace NekiPlus.Runtime.Rendering.Client
@@ -15,18 +14,29 @@ namespace NekiPlus.Runtime.Rendering.Client
         private readonly GameFiles files;
         private readonly LiveSettings settings;
         private readonly SavedQueue saved;
+        private readonly WorkerFolder folder;
+        private readonly ProcessStarter start;
         private readonly List<RenderTask> tasks = new List<RenderTask>();
         private bool wasBackground;
         private bool isStopped;
 
         public RenderQueue(GameFiles files, LiveSettings settings)
+            : this(files, settings, WorkerProcess.Start)
+        {
+        }
+
+        public RenderQueue(GameFiles files, LiveSettings settings,
+            ProcessStarter start)
         {
             this.files = files;
             this.settings = settings;
+            this.start = start;
+            folder = new WorkerFolder(files, FolderName);
             saved = new SavedQueue(files.WorkFolder);
             wasBackground = settings.IsBackground;
-            DeleteUnfinishedVideo();
+            folder.Job.DropUnfinishedVideo();
             Restore();
+            folder.Job.ForgetFinished();
         }
 
         public IReadOnlyList<RenderTask> Tasks => tasks;
@@ -88,8 +98,7 @@ namespace NekiPlus.Runtime.Rendering.Client
                 wasBackground = isBackground;
                 current.SetBackground(isBackground);
             }
-            current.Update(
-                isBackground, isPlaying && settings.PausesInPlay);
+            current.Update(isPlaying && settings.PausesInPlay);
             if (!current.IsLeft)
             {
                 LastEnded = current;
@@ -145,10 +154,17 @@ namespace NekiPlus.Runtime.Rendering.Client
             Current?.PutBack();
         }
 
+        // Cancelled videos are cleaned up in the background. neki waits a
+        // moment for that before it closes.
+        public void WaitForCleanUp()
+        {
+            const int patienceSeconds = 5;
+            folder.WaitUntilFree(TimeSpan.FromSeconds(patienceSeconds));
+        }
+
         private RenderTask NewTask(RenderTicket ticket)
         {
-            RenderTask task = new RenderTask(
-                ticket, new WorkerFolder(files, FolderName));
+            RenderTask task = new RenderTask(ticket, folder, start);
             tasks.Add(task);
             return task;
         }
@@ -163,7 +179,7 @@ namespace NekiPlus.Runtime.Rendering.Client
                 return;
             }
             RunPosition++;
-            next.Start();
+            next.Start(settings.IsBackground);
         }
 
         private void Save()
@@ -172,29 +188,13 @@ namespace NekiPlus.Runtime.Rendering.Client
                 .Select(task => task.Ticket).ToList());
         }
 
-        // neki may have been closed by force in the middle of a render.
-        private void DeleteUnfinishedVideo()
-        {
-            WorkerFolder folder = new WorkerFolder(files, FolderName);
-            if (!File.Exists(folder.JobPath))
-            {
-                return;
-            }
-            try
-            {
-                WorkerJob job = WorkerJob.Read(folder.JobPath);
-                RenderTask.DeleteIfThere(job.OutputPath);
-            }
-            catch (SerializationException)
-            {
-                // Closed while the job was written: no video was begun.
-            }
-            folder.ForgetJob();
-        }
-
+        // neki may have been closed by force right after a video finished,
+        // before the saved list knew.
         private void Restore()
         {
-            foreach (RenderTicket ticket in saved.Read())
+            string? finished = folder.Job.Finished?.PictureShare;
+            foreach (RenderTicket ticket in saved.Read()
+                .Where(ticket => ticket.Job.PictureShare != finished))
             {
                 RenderTask task = NewTask(ticket.With(
                     StillFreePath(ticket.Job.OutputPath),

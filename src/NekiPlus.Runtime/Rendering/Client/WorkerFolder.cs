@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -26,58 +26,71 @@ namespace NekiPlus.Runtime.Rendering.Client
             "presence.neki.db", "neki.sync", "neki.checkpoints",
         };
 
-        // Changing a setting quickly can prepare the same folder twice.
-        private static readonly ConcurrentDictionary<string, object> Locks =
-            new ConcurrentDictionary<string, object>();
-
         private readonly GameFiles files;
-        private readonly string folder;
 
         public WorkerFolder(GameFiles files, string name)
         {
             this.files = files;
-            folder = Path.Combine(files.WorkFolder, name);
+            Root = Path.Combine(files.WorkFolder, name);
+            Job = new JobFile(Path.Combine(Root, "job.json"));
         }
 
-        public string Executable => Path.Combine(folder, ExecutableName);
+        public string Root { get; }
 
-        public string JobPath => Path.Combine(folder, "job.json");
+        public JobFile Job { get; }
 
-        private string Data => Path.Combine(folder, "data");
+        public string Executable => Path.Combine(Root, ExecutableName);
+
+        private string Replay => Path.Combine(Root, "replay.osr");
+
+        private string Data => Path.Combine(Root, "data");
 
         private string Config => Path.Combine(Data, "config");
 
         public string Prepare(WorkerJob job, RenderChoices choices,
             IReadOnlyDictionary<string, string> settings, string replay)
         {
-            lock (Locks.GetOrAdd(folder, _ => new object()))
-            {
-                CopyProgram();
-                CopyData();
-                WriteSettings(job, choices, settings);
-                string copy = Path.Combine(folder, "replay.osr");
-                File.Copy(replay, copy, true);
-                job.Write(JobPath);
-                return copy;
-            }
+            // Only here if something held on to the last half a video.
+            Job.DropUnfinishedVideo();
+            CopyProgram();
+            CopyData();
+            WriteSettings(job, choices, settings);
+            File.Copy(replay, Replay, true);
+            Job.Write(job);
+            return Replay;
         }
 
-        public void ForgetJob()
+        // Waits for the clean-up of the last run in this folder.
+        public bool WaitUntilFree(TimeSpan longest)
         {
-            File.Delete(JobPath);
+            return FolderTurns.WaitUntilFree(Root, longest);
+        }
+
+        // The program files stay, so the next run starts faster.
+        public void CleanUp(bool mayHaveHalfAVideo)
+        {
+            PatientDelete.Try(Replay);
+            if (mayHaveHalfAVideo)
+            {
+                Job.DropUnfinishedVideo();
+            }
+            else
+            {
+                Job.Forget();
+            }
         }
 
         private void CopyProgram()
         {
-            Directory.CreateDirectory(folder);
+            Directory.CreateDirectory(Root);
             FileMirror.CopyFile(files.Executable, Executable);
             FileMirror.CopyFile(
                 Path.Combine(files.Folder, RuntimeName),
-                Path.Combine(folder, RuntimeName));
+                Path.Combine(Root, RuntimeName));
             FileMirror.CopyFolder(
                 Path.Combine(files.Folder, "data", "native"),
                 Path.Combine(Data, "native"));
-            File.WriteAllLines(Path.Combine(folder, "neki.ini"), new[]
+            File.WriteAllLines(Path.Combine(Root, "neki.ini"), new[]
             {
                 "OsuFolder = " + files.OsuFolder,
                 "FullyOffline = true",

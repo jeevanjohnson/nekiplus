@@ -1,67 +1,47 @@
 using System;
-using System.Globalization;
 using NekiPlus.Runtime.Rendering.Audio;
+using NekiPlus.Runtime.Rendering.Messages;
 
 namespace NekiPlus.Runtime.Rendering
 {
     public static class WorkerReport
     {
-        public const string ProgressWord = "progress";
-        public const string ScoreWord = "score";
-        public const string MissesWord = "misses";
-        public const string SliderBreaksWord = "sliderbreaks";
-        public const string SpeedWord = "speed";
-        public const string SoundWord = "sound";
-        public const string DoneWord = "done";
-        public const string FailedWord = "failed";
-
         public static void Progress(
             double share, double framesPerSecond)
         {
-            Say(string.Format(CultureInfo.InvariantCulture,
-                "{0} {1:0.0000} {2:0.0}",
-                ProgressWord, share, framesPerSecond));
+            Say(ReportLines.Progress(share, framesPerSecond));
         }
 
         public static void Score(string totals)
         {
-            Say(ScoreWord + " " + totals);
+            Say(ReportLines.Score(totals));
         }
 
         public static void Mistakes(ReplayMistakes mistakes)
         {
-            Say(SliderBreaksWord + " "
-                + string.Join(" ", mistakes.SliderBreaks));
-            Say(MissesWord + " " + string.Join(" ", mistakes.Misses));
+            Say(ReportLines.Mistakes(mistakes));
         }
 
         public static void Speed(double speed)
         {
-            Say(SpeedWord + " "
-                + speed.ToString("R", CultureInfo.InvariantCulture));
+            Say(ReportLines.Speed(speed));
         }
 
         public static void Sound(SoundReading sound)
         {
-            Say(string.Format(CultureInfo.InvariantCulture,
-                "{0} {1:0.00} {2:0.00} {3:0.0000} {4:0.0000}", SoundWord,
-                sound.Lufs, sound.Peak, sound.Left, sound.Right));
+            Say(ReportLines.Sound(sound));
         }
 
         public static void Done()
         {
-            Say(DoneWord);
+            Say(ReportLines.Done);
         }
 
         public static void Failed(Exception problem)
         {
-            string text = problem.GetBaseException().Message;
-            if (!string.IsNullOrEmpty(problem.Message))
-            {
-                text = problem.Message;
-            }
-            Say(FailedWord + " " + text
-                .Replace('\r', ' ').Replace('\n', ' '));
+            Say(ReportLines.Failed(string.IsNullOrEmpty(problem.Message)
+                ? problem.GetBaseException().Message
+                : problem.Message));
         }
 
         private static void Say(string line)

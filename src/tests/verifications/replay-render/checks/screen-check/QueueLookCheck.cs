@@ -52,6 +52,7 @@ namespace ScreenCheck
             SaveProgress("queue 7 progress done", works);
             SaveProgress("queue 8 progress failed", fails);
             queue.CancelAll();
+            queue.WaitForCleanUp();
         }
 
         private void CheckPill(RenderTask works, RenderTask fails)
