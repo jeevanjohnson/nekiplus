@@ -32,7 +32,7 @@ videos need [ffmpeg](https://ffmpeg.org/download.html#build-windows), a free too
 
 ### friends
 
-- an in-game friends panel on your profile: add by osu! username, remove, clear, or copy friends to another profile
+- a friends button beside the song select ranking menus: add by osu! username, remove, clear, or copy friends to another profile
 - separate friend lists for each neki profile that follow profile manager renames, clones, merges, and deletions
 
 ### launcher

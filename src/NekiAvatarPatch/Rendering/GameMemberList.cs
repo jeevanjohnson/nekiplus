@@ -9,11 +9,12 @@ public static class GameMemberList
 
     public static void Embed(
         ModuleDefMD module, RenderParts parts, ClientParts client,
-        OptionsParts options, ResultsParts results, DialogParts dialogs, BoardParts board)
+        OptionsParts options, ResultsParts results, DialogParts dialogs, BoardParts board, TextButtonParts texts)
     {
         IEnumerable<string> lines = Of(parts).Concat(Of(client)).Concat(Of(options)).Concat(Of(results))
             .Concat(Of(dialogs))
             .Concat(Of(board))
+            .Concat(Of(texts))
             .Select(member => $"{member.Key}={member.Value.MDToken.Raw:X8}");
         byte[] text = Encoding.UTF8.GetBytes(string.Join("\n", lines));
         module.Resources.Add(new EmbeddedResource(
@@ -67,6 +68,7 @@ public static class GameMemberList
             ["setMode"] = client.SetMode,
             ["dataFile"] = client.DataFile,
             ["cursorPlace"] = client.CursorPlace,
+            ["profilePicture"] = client.ProfilePicture,
         };
     }
 
@@ -117,6 +119,25 @@ public static class GameMemberList
             ["mapOnlineId"] = board.OnlineId,
             ["scoreFromLine"] = board.ScoreFromLine,
             ["onlineScores"] = board.OnlineScores,
+        };
+    }
+
+    private static Dictionary<string, IMDTokenProvider> Of(TextButtonParts texts)
+    {
+        return new Dictionary<string, IMDTokenProvider>
+        {
+            ["newText"] = texts.NewText,
+            ["setText"] = texts.SetText,
+            ["textInk"] = texts.SetInk,
+            ["textFill"] = texts.SetFill,
+            ["textEdge"] = texts.SetEdge,
+            ["textCorners"] = texts.Corners,
+            ["textAlignment"] = texts.Alignment,
+            ["textPadding"] = texts.Padding,
+            ["textClickable"] = texts.Clickable,
+            ["whenEntered"] = texts.WhenEntered,
+            ["whenLeft"] = texts.WhenLeft,
+            ["whenClicked"] = texts.WhenClicked,
         };
     }
 

@@ -96,6 +96,15 @@ namespace NekiPlus.Runtime.Rendering.Ui
             graphics.FillEllipse(brush, place);
         }
 
+        public void RoundPicture(RectangleF place, Bitmap picture)
+        {
+            using TextureBrush brush = new TextureBrush(picture);
+            brush.TranslateTransform(place.X, place.Y);
+            brush.ScaleTransform(place.Width / picture.Width,
+                place.Height / picture.Height);
+            graphics.FillEllipse(brush, place);
+        }
+
         public void Shape(Color colour, params PointF[] corners)
         {
             using SolidBrush brush = new SolidBrush(colour);
@@ -282,12 +291,18 @@ namespace NekiPlus.Runtime.Rendering.Ui
             Press(place, _ => press());
         }
 
-        public void Entry(string text, RectangleF place, bool isGood)
+        public void Entry(string text, RectangleF place, bool isGood,
+            string hint = "")
         {
             Box(place, Theme.Glass,
                 isGood ? Theme.AccentLineHover : Theme.Bad, 99f);
             place.Inflate(-Units(PillPadUnits), 0);
             Text(text + "|", place, Theme.Text);
+            if (text.Length == 0)
+            {
+                place.X += Units(4f);
+                Text(hint, place, Theme.Muted);
+            }
         }
 
         private float LineWidth => Math.Max(1f, Units(0.5f));

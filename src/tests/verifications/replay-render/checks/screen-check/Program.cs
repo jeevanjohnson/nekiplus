@@ -11,6 +11,9 @@ namespace ScreenCheck
     // fill, finish <osu folder> <game folder> <replay> <map> <ffmpeg>
     // scores <osu folder> <patched neki.exe> <work folder>
     // fetch <osu folder> <patched neki.exe> <replay that is online> <work folder>
+    // friends <osu folder> <pictures> <height>
+    // button <osu folder> <patched neki.exe> <work folder>
+    // picture <osu folder> <patched neki.exe> <work folder>, asks osu!
     // new <osu folder> <patched neki.exe> <replay> <work folder>
     public static class Program
     {
@@ -48,6 +51,18 @@ namespace ScreenCheck
                 case "fetch":
                     FetchCheck.Run(arguments[1], arguments[2],
                         arguments[3], arguments[4], report);
+                    break;
+                case "friends":
+                    int tall = int.Parse(arguments[3], CultureInfo.InvariantCulture);
+                    new FriendsCheck(Screen(tall), report, arguments[2]).Run();
+                    break;
+                case "button":
+                    ButtonCheck.Run(arguments[1], arguments[2],
+                        arguments[3], report);
+                    break;
+                case "picture":
+                    PictureCheck.Run(arguments[1],
+                        arguments[2], arguments[3], report);
                     break;
                 case "new":
                     NewPlayCheck.Run(arguments[1], arguments[2],

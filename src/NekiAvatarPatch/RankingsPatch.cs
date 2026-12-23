@@ -40,7 +40,7 @@ public static class RankingsPatch
             weaver, fetch, leaderboard, helpers, rankingByPp, rankingFriends));
         weaver.Patch("friend colour", () =>
             FriendColourPatch.Apply(weaver, songSelect, row, helpers, rankingFriends));
-        weaver.Patch("friends panel", () => FriendPanelPatch.Apply(weaver, helpers, row));
+        weaver.Patch("friends link", () => FriendsLinkPatch.Apply(weaver, helpers, songSelect));
         TypeDef profiles = weaver.Patch("friend profiles", () =>
             FriendProfilePatch.Apply(weaver, helpers));
         weaver.Patch("profile switch", () =>

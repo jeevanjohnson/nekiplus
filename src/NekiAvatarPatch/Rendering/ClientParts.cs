@@ -11,6 +11,7 @@ public sealed class ClientParts
     private const string ScoreDialogAnchor = "Use these mods";
     private const string ExitAnchor = "Are you sure you want to exit neki?";
     private const string ImportAnchor = "neki.profile";
+    private const string PictureAddress = "https://a.ppy.sh/{0}";
     private const int DialogButtonParameters = 6;
     private const double AlmostOver = 0.98f;
 
@@ -34,6 +35,7 @@ public sealed class ClientParts
     public required MethodDef KeyReader { get; init; }
     public required MethodDef PlayMapSong { get; init; }
     public required MethodDef CursorChoice { get; init; }
+    public required MethodDef ProfilePicture { get; init; }
 
     public static ClientParts Find(ModuleDefMD module, RenderParts parts)
     {
@@ -126,6 +128,13 @@ public sealed class ClientParts
                     && RenderParts.Calls(method, RenderParts.MouseCursor, "Show")
                     && RenderParts.Calls(method, RenderParts.MouseCursor, "Hide")),
                 "cursor choice"),
+            ProfilePicture = ModuleSearch.Single(
+                ModuleSearch.MethodsWithBodies(module).Where(method => method.IsStatic
+                    && method.ReturnType.FullName == "System.Byte[]"
+                    && method.MethodSig.Params.Count == 1
+                    && method.MethodSig.Params[0].ElementType == ElementType.I8
+                    && ModuleSearch.LoadsString(method, PictureAddress)),
+                "profile picture download"),
         };
     }
 

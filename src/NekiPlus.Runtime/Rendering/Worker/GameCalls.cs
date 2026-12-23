@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 
 namespace NekiPlus.Runtime.Rendering
@@ -22,12 +23,23 @@ namespace NekiPlus.Runtime.Rendering
             return (string)Ask(members, "NekiPlusProfileStore");
         }
 
-        private static object Ask(GameMembers members, string name)
+        public static string LookUpPlayer(GameMembers members, string name)
+        {
+            return (string)Ask(members, "NekiPlusLookUpPlayer", name);
+        }
+
+        public static List<string> ProfileNames(GameMembers members)
+        {
+            return (List<string>)Ask(members, "NekiPlusProfileNames");
+        }
+
+        private static object Ask(GameMembers members, string name,
+            params object[] arguments)
         {
             Type home = members.Type("onlineScores");
             return home.GetMethod(name,
                 BindingFlags.Static | BindingFlags.NonPublic)!
-                .Invoke(null, null)!;
+                .Invoke(null, arguments)!;
         }
     }
 }

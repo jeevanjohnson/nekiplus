@@ -56,7 +56,7 @@ $scoreMethods = 'get_OnlineId', 'get_Points', 'get_Combo', 'get_Player', 'get_Pl
 $added = @($types | ForEach-Object { $_.GetMethods($all) } | Where-Object {
     $_.Name -like 'NekiPlus*' -or ($_.DeclaringType -eq $score -and $scoreMethods -contains $_.Name)
 })
-Write-Result 'added methods found' ($added.Count -eq 34) "($($added.Count))"
+Write-Result 'added methods found' ($added.Count -eq 32) "($($added.Count))"
 foreach ($method in $added) {
     try {
         [Runtime.CompilerServices.RuntimeHelpers]::PrepareMethod($method.MethodHandle)

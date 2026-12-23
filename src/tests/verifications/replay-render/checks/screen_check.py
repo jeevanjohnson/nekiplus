@@ -61,8 +61,11 @@ def main() -> int:
 
     failures = run("strip", osu)
     failures += run("scores", osu, str(Path(work) / "neki-render.exe"), str(Path(work) / "empty"))
+    failures += run("button", osu, str(Path(work) / "neki-render.exe"), str(Path(work) / "empty"))
     failures += run("page", *game, str(shots / "1080"), "1080")
     failures += run("page", *game, str(shots / "720"), "720")
+    for height in ("1080", "720"):
+        failures += run("friends", osu, str(shots / f"friends {height}"), height)
     failures += run("queue", *game, str(shots / "queue"), ffmpeg)
     run("fill", *game, ffmpeg)
     failures += run("finish", *game, ffmpeg)

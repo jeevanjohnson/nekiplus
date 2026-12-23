@@ -26,7 +26,8 @@ public static class RenderPatch
         hooks.RunFirst(board.Load, "ScoreboardFill", "Fill",
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldfld, board.Map));
-        GameMemberList.Embed(module, parts, client, options, results, dialogs, board);
+        GameMemberList.Embed(module, parts, client, options, results, dialogs, board,
+            TextButtonParts.Find(module));
     }
 
     private static void StepTheClock(RenderParts parts, RenderHooks hooks)

@@ -14,6 +14,8 @@ namespace NekiPlus.Runtime.Rendering.Ui
         private readonly Badge badge;
         private readonly OptionsPart options;
         private readonly DialogFit dialogFit;
+        private readonly FriendsButton friendsButton;
+        private readonly ProfilePictures profilePictures;
         private Task<RenderTools>? tools;
         private Stage? stage;
         private IPage? page;
@@ -30,6 +32,8 @@ namespace NekiPlus.Runtime.Rendering.Ui
             badge = new Badge(queue, OpenQueue);
             options = new OptionsPart(game, queue, OpenQueue);
             dialogFit = new DialogFit(game.Members);
+            friendsButton = new FriendsButton(game, OpenFriends);
+            profilePictures = game.ProfilePictures();
         }
 
         public bool IsOpen => page != null;
@@ -39,6 +43,8 @@ namespace NekiPlus.Runtime.Rendering.Ui
         public bool ShowsRenderScreen => page is RenderScreen;
 
         public OptionsPart Options => options;
+
+        public FriendsButton FriendsButton => friendsButton;
 
         public void Draw()
         {
@@ -51,6 +57,10 @@ namespace NekiPlus.Runtime.Rendering.Ui
             if (isPlaying)
             {
                 Close();
+            }
+            else
+            {
+                friendsButton.Update();
             }
             if (ShowsRenderScreen && game.PlaysMusic)
             {
@@ -197,6 +207,13 @@ namespace NekiPlus.Runtime.Rendering.Ui
         {
             Close();
             page = new QueueWindow(queue, game.Settings, Close);
+        }
+
+        public void OpenFriends()
+        {
+            Close();
+            page = new FriendsPage(
+                game.FriendEditor(), profilePictures, Close);
         }
 
         private RenderScreen RenderPage(ScoreMap score, Size size)

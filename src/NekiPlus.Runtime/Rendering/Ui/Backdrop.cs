@@ -16,11 +16,16 @@ namespace NekiPlus.Runtime.Rendering.Ui
 
         public void Draw(Stage stage)
         {
+            Draw(stage, new RectangleF(PointF.Empty, stage.Size), 0f);
+        }
+
+        public void Draw(Stage stage, RectangleF place, float round)
+        {
             if (picture.IsEmpty)
             {
                 Paint();
             }
-            stage.Show(picture, new RectangleF(PointF.Empty, stage.Size));
+            stage.Show(picture, place, round);
         }
 
         public void Dispose()

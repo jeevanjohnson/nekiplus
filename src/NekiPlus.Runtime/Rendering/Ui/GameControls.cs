@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Threading;
 using NekiPlus.Runtime.Rendering.Client;
 
 namespace NekiPlus.Runtime.Rendering.Ui
@@ -233,7 +234,29 @@ namespace NekiPlus.Runtime.Rendering.Ui
                 null)!;
         }
 
-        private List<Friend> Friends()
+        // neki refuses web requests that are not its own.
+        public ProfilePictures ProfilePictures()
+        {
+            return new ProfilePictures((Func<long, byte[]>)
+                Members.Method("profilePicture").CreateDelegate(
+                    typeof(Func<long, byte[]>)));
+        }
+
+        public FriendEditor FriendEditor()
+        {
+            string store = GameCalls.ProfileStore(Members);
+            string profile = GameCalls.Profile(Members);
+            NekiCalls calls = GameCalls.Of(Members);
+            return new FriendEditor(FriendBook.Shared(store), profile,
+                new FriendEditorCalls(
+                    name => GameCalls.LookUpPlayer(Members, name),
+                    () => GameCalls.ProfileNames(Members),
+                    work => ThreadPool.QueueUserWorkItem(_ => work()),
+                    calls.OnGameThread,
+                    () => FriendRanking.RefreshShared(store, profile)));
+        }
+
+        public List<Friend> Friends()
         {
             return FriendBook.Shared(GameCalls.ProfileStore(Members))
                 .Of(GameCalls.Profile(Members));

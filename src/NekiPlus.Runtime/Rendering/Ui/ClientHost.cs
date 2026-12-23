@@ -101,6 +101,17 @@ namespace NekiPlus.Runtime.Rendering.Ui
             return all;
         }
 
+        public static void AddFriendsButton(object layer)
+        {
+            Safely(() => Ready().FriendsButton.AddTo(layer));
+        }
+
+        // The note under an empty friend ranking calls this when clicked.
+        public static void OpenFriends(object sender, EventArgs click)
+        {
+            Safely(() => Ready().OpenFriends());
+        }
+
         private static bool IsDown(byte key)
         {
             const int downBit = 0x80;

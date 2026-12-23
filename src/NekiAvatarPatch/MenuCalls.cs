@@ -26,6 +26,7 @@ public sealed class MenuCalls
         Label = weaver.Runtime("MenuOffer", "Label");
         Value = weaver.Runtime("MenuOffer", "Value");
         Selected = weaver.Runtime("MenuOffer", "get_Selected");
+        AddFriendsButton = weaver.Runtime("Rendering.Ui.ClientHost", "AddFriendsButton");
     }
 
     public TypeSig Saved { get; }
@@ -47,6 +48,7 @@ public sealed class MenuCalls
     public IMethod Label { get; }
     public IMethod Value { get; }
     public IMethod Selected { get; }
+    public IMethod AddFriendsButton { get; }
 
     private static TypeSig TypeOf(Weaver weaver, string name)
     {

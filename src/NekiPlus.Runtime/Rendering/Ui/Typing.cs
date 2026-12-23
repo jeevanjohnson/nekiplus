@@ -15,6 +15,10 @@ namespace NekiPlus.Runtime.Rendering.Ui
 
         public static string Letters(Keys key)
         {
+            if (key == Keys.V && Control.ModifierKeys == Keys.Control)
+            {
+                return Pasted();
+            }
             byte[] keys = new byte[KeyCount];
             GetKeyboardState(keys);
             StringBuilder letters = new StringBuilder(Room);
@@ -22,6 +26,19 @@ namespace NekiPlus.Runtime.Rendering.Ui
                 (uint)key, 0, keys, letters, Room, LeaveKeyboardAlone);
             return count > 0
                 ? letters.ToString().Substring(0, count) : string.Empty;
+        }
+
+        // Another program can hold the clipboard for a moment.
+        private static string Pasted()
+        {
+            try
+            {
+                return Clipboard.GetText();
+            }
+            catch (ExternalException)
+            {
+                return string.Empty;
+            }
         }
 
         [DllImport("user32.dll")]

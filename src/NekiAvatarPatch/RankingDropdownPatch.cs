@@ -15,9 +15,12 @@ public static class RankingDropdownPatch
     public const string FillName = "NekiPlusFillRankingMenu";
     public const string SortPickedName = "NekiPlusSortPicked";
 
-    private const float SortLeft = 101f;
     private const float NekiMenuWidth = 190f;
-    private const float MenuWidth = 94f;
+    private const float NekiTextSize = 14f;
+    private const float TextSize = 13f;
+    private const float ScopeWidth = 56f;
+    private const float SortLeft = 64f;
+    private const float SortWidth = 72f;
     private const float NekiMenuLeft = 5f;
 
     public static void Apply(
@@ -56,7 +59,7 @@ public static class RankingDropdownPatch
         });
     }
 
-    // The sort menu is a copy of neki's menu, made right after it; both share neki's place, side by side.
+    // The sort menu is a copy of neki's menu, made right after it; both share neki's place with the friends button.
     private static void CreateSortMenu(
         WovenMethod setup, SongSelectParts songSelect, MenuParts menus, MethodDef sortPicked)
     {
@@ -65,7 +68,11 @@ public static class RankingDropdownPatch
         List<Instruction> copy = nekiMenu.Select(instruction => CopyForSortMenu(instruction, songSelect, menus)).ToList();
         foreach (Instruction instruction in nekiMenu.Where(IsNekiWidth))
         {
-            setup.Rewrite(instruction, OpCodes.Ldc_R4, MenuWidth);
+            setup.Rewrite(instruction, OpCodes.Ldc_R4, ScopeWidth);
+        }
+        foreach (Instruction instruction in nekiMenu.Where(IsNekiTextSize))
+        {
+            setup.Rewrite(instruction, OpCodes.Ldc_R4, TextSize);
         }
         setup.After(nekiMenu[nekiMenu.Count - 1], Jumps.SkipNewCode, copy);
 
@@ -86,6 +93,11 @@ public static class RankingDropdownPatch
         return instruction.OpCode == OpCodes.Ldc_R4 && (float)instruction.Operand == NekiMenuWidth;
     }
 
+    private static bool IsNekiTextSize(Instruction instruction)
+    {
+        return instruction.OpCode == OpCodes.Ldc_R4 && (float)instruction.Operand == NekiTextSize;
+    }
+
     private static Instruction CopyForSortMenu(Instruction instruction, SongSelectParts songSelect, MenuParts menus)
     {
         if (instruction.Operand is IField field && field.FullName == songSelect.RankingDropdown.FullName)
@@ -94,7 +106,11 @@ public static class RankingDropdownPatch
         }
         if (IsNekiWidth(instruction))
         {
-            return Instruction.Create(OpCodes.Ldc_R4, MenuWidth);
+            return Instruction.Create(OpCodes.Ldc_R4, SortWidth);
+        }
+        if (IsNekiTextSize(instruction))
+        {
+            return Instruction.Create(OpCodes.Ldc_R4, TextSize);
         }
         bool isLeft = instruction.OpCode == OpCodes.Ldc_R4 && (float)instruction.Operand == NekiMenuLeft;
         return isLeft ? Instruction.Create(OpCodes.Ldc_R4, SortLeft) : new Instruction(instruction.OpCode, instruction.Operand);
@@ -136,6 +152,9 @@ public static class RankingDropdownPatch
             Instruction.Create(OpCodes.Call, menus.FullyOffline),
             Instruction.Create(OpCodes.Call, runtime.AtStart),
             Instruction.Create(OpCodes.Call, show),
+            Instruction.Create(OpCodes.Ldarg_0),
+            Instruction.Create(OpCodes.Ldfld, menus.Layer),
+            Instruction.Create(OpCodes.Call, runtime.AddFriendsButton),
             Instruction.Create(OpCodes.Ret),
         });
     }

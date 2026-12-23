@@ -10,9 +10,11 @@ public sealed class MenuParts
     private const string SetValueName = "SetValue";
     private const int CreationBefore = 10;
     private const int CreationAfter = 14;
+    private const int LayerInCreation = 2;
 
     public required FieldDef SortMenu { get; init; }
     public required FieldDef Shown { get; init; }
+    public required IField Layer { get; init; }
     public required IMethod FullyOffline { get; init; }
     public required IMethod RankingSettingSet { get; init; }
 
@@ -24,6 +26,7 @@ public sealed class MenuParts
         {
             SortMenu = AddField(type, "NekiPlusSortMenu", songSelect.RankingDropdown.FieldType),
             Shown = AddField(type, "NekiPlusRankingMenus", menus),
+            Layer = FindLayer(NekiMenuCreation(setup, songSelect.RankingDropdown)),
             FullyOffline = FindCall(setup, method => method.Name == FullyOfflineName, "fully offline check"),
             RankingSettingSet = FindCall(
                 setup,
@@ -48,6 +51,15 @@ public sealed class MenuParts
             && creation[creation.Count - 1].OpCode == OpCodes.Callvirt
             && creation[creation.Count - 2].OpCode == OpCodes.Ldc_R4;
         return shapeKnown ? creation : throw new PatchException("The ranking menu creation has an unknown shape.");
+    }
+
+    // The layer neki adds its menu to is the first thing the menu is made with.
+    private static IField FindLayer(List<Instruction> creation)
+    {
+        Instruction layer = creation[LayerInCreation];
+        return layer.OpCode == OpCodes.Ldfld
+            ? (IField)layer.Operand
+            : throw new PatchException("The ranking menu's layer was not found.");
     }
 
     public Instruction PickHandlerRegistered(IList<Instruction> setup, MethodDef handler)

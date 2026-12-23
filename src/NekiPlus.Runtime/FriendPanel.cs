@@ -37,6 +37,19 @@ namespace NekiPlus.Runtime
                 .Where(friend => friend.Id != id).ToList());
         }
 
+        // Puts a removed friend back where they were.
+        public static void Restore(
+            FriendBook book, string profile, Friend friend, int place)
+        {
+            List<Friend> friends = book.Of(profile);
+            if (friends.Any(other => other.Id == friend.Id))
+            {
+                return;
+            }
+            friends.Insert(Math.Min(place, friends.Count), friend);
+            book.Set(profile, friends);
+        }
+
         public static void Clear(FriendBook book, string profile)
         {
             book.Set(profile, new List<Friend>());
