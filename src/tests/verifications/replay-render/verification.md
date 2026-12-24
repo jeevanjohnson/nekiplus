@@ -139,8 +139,8 @@
 - Look at the pictures in the evidence of `page-1080`, `page-720` and
   `queue`: nothing overlaps or is cut off. The ones at the end of
   `queue` have no backdrop, because only the side panel is drawn.
-- In the game, open a local score's results screen. Expect: "Render video" at
-  the bottom right; a click opens the render screen for that score.
+- In the game, open a local score's results screen. Expect: a "render video"
+  tab at the bottom right; a click opens the render screen for that score.
 - Untick `Show "Render video" on the results screen` in Options. Expect: the button is
   gone the next time the results open.
 - Do the same with another player's score from the online ranking. Expect:

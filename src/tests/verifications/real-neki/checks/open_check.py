@@ -22,6 +22,9 @@ FRIENDS_PAGE = Area(960, 140, 1250, 380)
 FRIENDS_FIELD = Area(970, 98, 1180, 118)
 MAPS = Area(860, 200, 1120, 560)
 PAGE_IS_DARK = 25
+RENDER_VIDEO, NOWHERE = (1080, 700), (700, 600)
+RENDER_BUTTON = Area(1110, 682, 1200, 707)
+RESULTS_SCORE = Area(10, 120, 530, 180)
 
 
 class WrongScreen(Exception):
@@ -109,8 +112,26 @@ def look_at_menu(guest: Visit) -> None:
 
 def look_at_scores(guest: Visit) -> None:
     guest.look("results screen", "Rank")
+    use_render_button(guest)
     guest.remote.go_back()
     guest.look("song select", "SelectPlay")
+
+
+def use_render_button(guest: Visit) -> None:
+    guest.remote.move(*NOWHERE)
+    calm = guest.keep_when_still("render video", RENDER_BUTTON)
+    guest.remote.move(*RENDER_VIDEO)
+    guest.expect("render video lights up under the mouse",
+                 lambda now: now.differs(calm, RENDER_BUTTON))
+    guest.remote.move(*NOWHERE)
+    guest.expect("render video calms down again",
+                 lambda now: not now.differs(calm, RENDER_BUTTON))
+    guest.remote.click(*RENDER_VIDEO)
+    guest.expect("render video opens the render screen",
+                 lambda now: now.differs(calm, RESULTS_SCORE))
+    guest.remote.press("escape")
+    guest.expect("escape shows the results again",
+                 lambda now: not now.differs(calm, RESULTS_SCORE))
 
 
 def use_mouse_and_keys(guest: Visit) -> None:

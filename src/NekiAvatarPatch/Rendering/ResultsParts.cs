@@ -6,7 +6,6 @@ namespace NekiAvatarPatch.Rendering;
 public sealed class ResultsParts
 {
     private const string RetryAnchor = "ranking-retry";
-    private const string ButtonAnchor = "▼ Online Ranking ▼";
     private const string ModsMethod = "ShowMods";
     private const string WatchAnchor = "pause-replay";
     private const string DownloadAnchor = "Downloading replay data...";
@@ -18,7 +17,6 @@ public sealed class ResultsParts
     public required MethodDef Mods { get; init; }
     public required FieldDef Layer { get; init; }
     public required FieldDef Score { get; init; }
-    public required MethodDef SkinButton { get; init; }
     public required FieldDef WatchButton { get; init; }
     public required MethodDef WhenDownloaded { get; init; }
     public required MethodDef Download { get; init; }
@@ -59,11 +57,6 @@ public sealed class ResultsParts
                 buttons.DeclaringType.Fields.Where(field => !field.IsStatic
                     && field.FieldType.FullName == score.FullName),
                 "results score"),
-            SkinButton = body
-                .SkipWhile(instruction => instruction.Operand as string != ButtonAnchor)
-                .Where(instruction => instruction.OpCode == OpCodes.Newobj)
-                .Select(instruction => instruction.Operand).OfType<MethodDef>()
-                .Only(made => made.MethodSig.Params[0].ElementType == ElementType.String),
             WatchButton = body
                 .SkipWhile(instruction => instruction.Operand as string != WatchAnchor)
                 .Where(instruction => instruction.OpCode == OpCodes.Stfld)

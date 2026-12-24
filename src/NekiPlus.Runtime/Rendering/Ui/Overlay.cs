@@ -15,6 +15,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
         private readonly OptionsPart options;
         private readonly DialogFit dialogFit;
         private readonly FriendsButton friendsButton;
+        private readonly ResultsButton resultsButton;
         private readonly ProfilePictures profilePictures;
         private Task<RenderTools>? tools;
         private Stage? stage;
@@ -33,6 +34,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
             options = new OptionsPart(game, queue, OpenQueue);
             dialogFit = new DialogFit(game.Members);
             friendsButton = new FriendsButton(game, OpenFriends);
+            resultsButton = new ResultsButton(game.Members);
             profilePictures = game.ProfilePictures();
         }
 
@@ -53,6 +55,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
             FolderPicker.Update();
             options.Update();
             dialogFit.Update();
+            resultsButton.Update();
             FinishFetch();
             if (isPlaying)
             {
@@ -154,8 +157,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
         {
             if (game.Settings.HasResultsButton && canWatch)
             {
-                game.AddResultsButton(layer, "Render video",
-                    GameTheme.Pink, () => OpenOrFetch(score));
+                resultsButton.AddTo(layer, () => OpenOrFetch(score));
             }
         }
 

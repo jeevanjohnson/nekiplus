@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
+using System.Linq;
 
 namespace NekiPlus.Runtime.Rendering.Ui
 {
@@ -88,6 +89,26 @@ namespace NekiPlus.Runtime.Rendering.Ui
             graphics.FillPath(brush, path);
             using Pen pen = new Pen(edge, LineWidth);
             graphics.DrawPath(pen, path);
+        }
+
+        // Goes evenly from the first colour to the last.
+        public void Blend(RectangleF place, float roundUnits,
+            LinearGradientMode direction, params Color[] colours)
+        {
+            using GraphicsPath path = Rounded(place, Units(roundUnits));
+            using LinearGradientBrush brush = new LinearGradientBrush(
+                place, colours[0], colours[0], direction)
+            {
+                // Or the far edge would start over with the first colour.
+                WrapMode = WrapMode.TileFlipXY,
+                InterpolationColors = new ColorBlend
+                {
+                    Colors = colours,
+                    Positions = colours.Select((_, index) =>
+                        index / (float)(colours.Length - 1)).ToArray(),
+                },
+            };
+            graphics.FillPath(brush, path);
         }
 
         public void Dot(RectangleF place, Color colour)

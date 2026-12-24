@@ -77,7 +77,6 @@ public static class GameMemberList
     {
         return new Dictionary<string, IMDTokenProvider>
         {
-            ["skinButton"] = results.SkinButton,
             ["whenDownloaded"] = results.WhenDownloaded,
             ["download"] = results.Download,
             ["replayData"] = results.ReplayData,

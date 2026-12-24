@@ -29,6 +29,13 @@ namespace NekiPlus.Runtime.Rendering.Ui
         public static readonly Color AccentLine = Color.FromArgb(89, Accent);
         public static readonly Color AccentLineHover =
             Color.FromArgb(150, Accent);
+        // A dark tab that lets a little of the skin through.
+        public static readonly Color TabTop =
+            Color.FromArgb(215, 24, 30, 42);
+        public static readonly Color TabTopHover =
+            Color.FromArgb(230, 52, 64, 88);
+        public static readonly Color TabBottom =
+            Color.FromArgb(215, 4, 5, 8);
         public static readonly Color ProgressFill =
             Color.FromArgb(87, Accent);
 
