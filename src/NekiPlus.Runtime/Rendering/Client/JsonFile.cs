@@ -3,7 +3,7 @@ using System.IO;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 
-namespace NekiPlus.Runtime
+namespace NekiPlus.Runtime.Rendering.Client
 {
     // Writes to a second file first, so a crash or a full drive never
     // damages the last good version.

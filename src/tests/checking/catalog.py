@@ -92,8 +92,6 @@ CHECKS: tuple[Check, ...] = (
     Check("check-command/unit", own_tests),
     Check("unit", all_unit_tests),
     unit("auto-update", "UpdateTests"),
-    unit("backup-global-rank", "Ranks"),
-    game("backup-global-rank/patched", "lookup-check.ps1"),
     unit("friend-panel", "Friend"),
     stage("friend-panel/button", "screen_check.py", replay=False),
     stage("friend-panel/picture", "screen_check.py", replay=False),

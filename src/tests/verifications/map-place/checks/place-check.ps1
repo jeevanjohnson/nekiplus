@@ -8,7 +8,7 @@ param(
 # With -Config (a neki config that holds an osu! API key) and -Cases (scores whose real place is known),
 # it also asks the real osu! API through the patched neki's own client.
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '../../backup-global-rank/checks/osu-folder.ps1')
+. (Join-Path $PSScriptRoot 'osu-folder.ps1')
 [OsuFolderResolver]::Use($OsuFolder)
 $runtime = [Reflection.Assembly]::LoadFrom((Join-Path (Split-Path $Exe) 'NekiPlus.Runtime.dll'))
 $assembly = [Reflection.Assembly]::LoadFrom($Exe)

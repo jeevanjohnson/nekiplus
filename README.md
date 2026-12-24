@@ -27,7 +27,6 @@ videos need [ffmpeg](https://ffmpeg.org/download.html#build-windows), a free too
 - a setting under options > maintenance > nekiplus settings to show or hide score on pp leaderboards
 - with score hidden, pp leaderboards rank the in-game scoreboard by live pp too
 - an estimated place on the global score leaderboard when your best is outside the top 100, like "#1,300 of 10,972"
-- an estimated global rank when neki's rank server can't be reached
 - right-click a leaderboard score to open its osu! page or the player's profile in your browser
 - leaderboards refresh right away when you delete a score or switch profiles
 - friend leaderboards with loading progress, plus yellow friend names on local and global boards
