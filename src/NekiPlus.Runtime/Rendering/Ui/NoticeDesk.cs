@@ -37,9 +37,11 @@ namespace NekiPlus.Runtime.Rendering.Ui
 
         public bool IsShown => corner != null;
 
+        public bool HasBorderBehindWindow => screen.HasBorderBehindWindow;
+
         // A stack in use stays when the menu fades away.
-        private bool IsLit => !screen.IsBehindWindow
-            && (held.IsHeld || screen.Light() >= LeastLight);
+        private bool IsLit =>
+            held.IsHeld || screen.Light() >= LeastLight;
 
         public void Update(
             PointF mouse, bool isCovered, bool isPanelOpen)
@@ -49,8 +51,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
             frame.Restart();
             corner = isCovered ? null : Corner(screen.Spot());
             List.HasPreviews = game.Settings.ShowsNotices;
-            bool hasRoom = corner != null && !screen.IsBehindWindow;
-            if (hasRoom || isPanelOpen)
+            if (corner != null || isPanelOpen)
             {
                 TakeIn();
             }
@@ -70,6 +71,11 @@ namespace NekiPlus.Runtime.Rendering.Ui
         {
             corner!.Draw(stage, work, held.IsHeld);
             held.Cover(corner.Area);
+        }
+
+        public void DrawBehindWindow(Stage stage, NoticeWork? work)
+        {
+            border.DrawBehindWindow(stage, work);
         }
 
         public void MouseMove(PointF point)
@@ -102,8 +108,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
 
         private void Hold(PointF mouse)
         {
-            if (corner == null || List.Unread == 0
-                || screen.IsBehindWindow)
+            if (corner == null || List.Unread == 0)
             {
                 held.LetGo();
                 return;

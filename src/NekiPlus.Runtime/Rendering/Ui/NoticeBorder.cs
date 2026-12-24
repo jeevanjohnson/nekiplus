@@ -18,6 +18,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
         private const int OpenAlpha = 240;
         private const int FaintAlpha = 66;
         private const int EdgeAlpha = 115;
+        private static readonly PointF Nowhere = new PointF(-1, -1);
 
         private readonly NoticeList list;
         private readonly NoticeScreen screen;
@@ -47,8 +48,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
 
         private bool IsIdle => list.Unread == 0 && work == null;
 
-        private bool IsUnderMouse => !screen.IsBehindWindow
-            && surfaces.IsOver(mouse);
+        private bool IsUnderMouse => surfaces.IsOver(mouse);
 
         public bool IsOver(PointF point)
         {
@@ -62,23 +62,36 @@ namespace NekiPlus.Runtime.Rendering.Ui
 
         public void Draw(Stage stage, NoticeWork? now, bool isHeld)
         {
+            Draw(stage, now, isHeld, isHeld ? 1f : screen.Light());
+        }
+
+        // The window has the mouse, so the border must not light up. It also
+        // stays when the menu fades away.
+        public void DrawBehindWindow(Stage stage, NoticeWork? now)
+        {
+            MouseMove(Nowhere);
+            Draw(stage, now, isHeld: false, goalLight: 1f);
+        }
+
+        private void Draw(Stage stage, NoticeWork? now,
+            bool isHeld, float goalLight)
+        {
             work = now;
             isAbove = !screen.IsMenu;
             seen = list.InView(isHeld);
-            isOpen = seen.Count > 0 && !screen.IsBehindWindow
+            isOpen = seen.Count > 0
                 && (isHeld || list.HasRaised);
             float unit = Painter.UnitFor(stage.Size);
             Place(screen.Card(), unit, stage.Size.Height);
             string state = list.Changes + work?.Text + isOpen
-                + IsUnderMouse + isAbove + seen.Count
-                + screen.IsBehindWindow;
+                + IsUnderMouse + isAbove + seen.Count;
             if (state != shown)
             {
                 shown = state;
                 surface.Change();
             }
             surface.DrawAt(stage, unit, surface.Place.Location,
-                light.To(isHeld ? 1f : screen.Light()));
+                light.To(goalLight));
         }
 
         public void MouseMove(PointF point)
@@ -123,7 +136,8 @@ namespace NekiPlus.Runtime.Rendering.Ui
                 isAbove ? place.Y : place.Y - round,
                 place.Width, place.Height + round);
             bool isBright = isOpen || IsUnderMouse;
-            painter.Box(body, Color.FromArgb(BackAlpha(isBright), Theme.Card),
+            painter.Box(body, Color.FromArgb(
+                    isBright ? OpenAlpha : ClosedAlpha, Theme.Card),
                 IsIdle ? Color.FromArgb(FaintAlpha, Color.White)
                     : Color.FromArgb(EdgeAlpha, Theme.Accent),
                 NoticeLines.RoundUnits);
@@ -135,16 +149,6 @@ namespace NekiPlus.Runtime.Rendering.Ui
             PaintLines(painter, body, strip);
             lines.PaintStrip(painter, body, strip, StripWords(),
                 isOpen, work);
-        }
-
-        // Without a back it does not darken the window it seems to be behind.
-        private int BackAlpha(bool isBright)
-        {
-            if (screen.IsBehindWindow)
-            {
-                return 0;
-            }
-            return isBright ? OpenAlpha : ClosedAlpha;
         }
 
         private void PaintLines(

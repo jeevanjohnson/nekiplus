@@ -25,6 +25,7 @@ public static class ClientPatch
         ResultsParts results, OptionsParts options, RenderHooks hooks)
     {
         AddSettings(weaver);
+        DrawBehindWindow(weaver, parts, hooks);
         DrawOverGame(weaver, parts, hooks);
         TakeInput(weaver, client, hooks);
         AddScoreButton(weaver, client, hooks);
@@ -50,12 +51,31 @@ public static class ClientPatch
         NekiSetting.Add(weaver, NoticeSoundKey, startsOn: true);
     }
 
+    private static void DrawBehindWindow(Weaver weaver, RenderParts parts, RenderHooks hooks)
+    {
+        WovenMethod draw = weaver.Into(parts.Draw);
+        Instruction window = draw.Previous(draw.Place("window draw", DrawsWindow));
+        if (window.OpCode != OpCodes.Ldsfld)
+        {
+            throw new PatchException("The window draw has an unknown shape.");
+        }
+        draw.Before(window, Jumps.RunNewCode, new[]
+        {
+            Instruction.Create(OpCodes.Call, hooks.Method(Host, "DrawBehindWindow")),
+        });
+    }
+
+    private static bool DrawsWindow(Instruction instruction)
+    {
+        return instruction.Operand is IMethod { Name.String: "DrawDialog" };
+    }
+
     // neki draws its cursor right after this place, so the overlay stays under it.
     private static void DrawOverGame(Weaver weaver, RenderParts parts, RenderHooks hooks)
     {
         WovenMethod draw = weaver.Into(parts.Draw);
         Instruction cursorCheck = draw.Code
-            .SkipWhile(instruction => instruction.Operand is not IMethod { Name.String: "DrawDialog" })
+            .SkipWhile(instruction => !DrawsWindow(instruction))
             .Only(instruction => instruction.OpCode == OpCodes.Brtrue
                 || instruction.OpCode == OpCodes.Brtrue_S);
         draw.Before(cursorCheck, Jumps.RunNewCode, new[]

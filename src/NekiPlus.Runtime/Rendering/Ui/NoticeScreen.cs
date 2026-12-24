@@ -15,7 +15,6 @@ namespace NekiPlus.Runtime.Rendering.Ui
         // osu!'s own songselect-bottom picture: the line on the bar starts
         // 90 pixels above the end of a screen 768 pixels high.
         private const float BarShare = 90f / 768f;
-        private const float LightBehindWindow = 0.8f;
         private const BindingFlags Any = BindingFlags.Instance
             | BindingFlags.Public | BindingFlags.NonPublic;
 
@@ -47,24 +46,27 @@ namespace NekiPlus.Runtime.Rendering.Ui
 
         public bool IsMenu => game.ShowsMainMenu;
 
-        // The border stays in view behind the profile windows, but it is not
-        // in use there.
-        public bool IsBehindWindow =>
-            dialog.GetValue(null) is object shown && windows.Has(shown);
+        // The profile windows are clear enough to see the border through.
+        public bool HasBorderBehindWindow =>
+            dialog.GetValue(null) is object shown && windows.Has(shown)
+            && SpotUnderDialog() is
+                NoticeSpot.BelowCard or NoticeSpot.AboveCard;
 
         public NoticeSpot Spot()
         {
-            if (dialog.GetValue(null) != null && !IsBehindWindow)
-            {
-                return NoticeSpot.None;
-            }
+            return dialog.GetValue(null) == null
+                ? SpotUnderDialog() : NoticeSpot.None;
+        }
+
+        private NoticeSpot SpotUnderDialog()
+        {
             switch (game.Screen)
             {
                 case MenuScreen when !HasOpenOptions() && HasCard():
                     return NoticeSpot.BelowCard;
                 case SelectScreen when HasCard():
                     return NoticeSpot.AboveCard;
-                case ResultsScreen when !IsBehindWindow:
+                case ResultsScreen:
                     return NoticeSpot.Bell;
                 default:
                     return NoticeSpot.None;
@@ -90,10 +92,6 @@ namespace NekiPlus.Runtime.Rendering.Ui
         // that moves.
         public float Light()
         {
-            if (IsBehindWindow)
-            {
-                return LightBehindWindow;
-            }
             return game.ShowsMainMenu
                 && menu.GetValue(null) is object layer
                 ? (float)light.GetValue(layer)! : 1f;

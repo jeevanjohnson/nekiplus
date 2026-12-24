@@ -29,9 +29,16 @@ class Picture:
     pixels: bytes
 
     @property
+    def greens(self) -> bytes:
+        return self.pixels[1::BYTES]
+
+    @property
     def light(self) -> float:
-        greens = self.pixels[1::BYTES]
-        return sum(greens) / len(greens)
+        return sum(self.greens) / len(self.greens)
+
+    @property
+    def brightest(self) -> int:
+        return max(self.greens)
 
     def part(self, area: Area) -> "Picture":
         width, height = area.right - area.left, area.bottom - area.top

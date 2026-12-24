@@ -26,7 +26,8 @@ pictures and closes it. the player can keep working or play their own neki.
 - **C9**: a click on the player's card opens the profile menu, on the main menu and
   in song select. its nekiplus button only shows a message. its local button opens
   the top plays, or the username option when no name is set. close and escape close it.
-  the notification border stays in view behind the menu and the top plays.
+  the notification border shows through the menu and the top plays from behind, and
+  the mouse does not light it up until they close.
 
 ## Checks
 ### C1, C3, C4
@@ -54,8 +55,9 @@ pictures and closes it. the player can keep working or play their own neki.
 - run: `python src/tests/check.py real-neki/profile`. expect `failures=0`.
 - control: in `Overlay.OpensProfileMenu` return false first. the check that a click
   opens the menu fails.
-- control for the border: make `NoticeScreen.IsBehindWindow` always false. the
-  checks on the border behind the menu and the top plays fail.
+- control for the border: make `Overlay.DrawBehindWindow` do nothing. the three
+  checks on the border fail, it is too dark there. drawn in `Overlay.Draw` instead,
+  on top of the window, they fail because it is too bright.
 - by hand, because these keys do not reach the hidden neki: 1, 2 and 3 press the
   buttons. f8 and f9 open the top plays and the profile settings without the menu.
 - by hand: in a multiplayer room a click on the card does nothing.

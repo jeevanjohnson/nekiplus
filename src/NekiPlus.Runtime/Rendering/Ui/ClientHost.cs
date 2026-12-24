@@ -28,6 +28,11 @@ namespace NekiPlus.Runtime.Rendering.Ui
             Safely(() => Ready().Draw());
         }
 
+        public static void DrawBehindWindow()
+        {
+            Safely(() => Ready().DrawBehindWindow());
+        }
+
         public static bool MouseInWindow(bool isInside)
         {
             return isInside && overlay?.HoldsMouse != true;

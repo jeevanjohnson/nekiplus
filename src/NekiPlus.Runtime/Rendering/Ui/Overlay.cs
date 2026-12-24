@@ -69,6 +69,20 @@ namespace NekiPlus.Runtime.Rendering.Ui
 
         public FriendsButton FriendsButton => friendsButton;
 
+        private bool IsCovered => page != null || wanted != null;
+
+        // neki draws its window over this.
+        public void DrawBehindWindow()
+        {
+            if (!IsCovered && desk.HasBorderBehindWindow)
+            {
+                using GlState state = new GlState();
+                stage ??= new Stage();
+                stage.Draw(state.Size, current =>
+                    desk.DrawBehindWindow(current, news.Work));
+            }
+        }
+
         public void Draw()
         {
             bool isPlaying = game.IsInGameplay;
@@ -93,14 +107,15 @@ namespace NekiPlus.Runtime.Rendering.Ui
                 game.PauseMusic();
             }
             MoveMouse();
-            bool isCovered = page != null || wanted != null;
+            bool isCovered = IsCovered;
             UpdateNotices(isCovered);
             badge.Update();
+            bool hasNotices = desk.IsShown || desk.HasBorderBehindWindow;
             bool showsBadge = !isPlaying && !isCovered
-                && !desk.IsShown && badge.IsWanted;
+                && !hasNotices && badge.IsWanted;
             if (!showsBadge)
             {
-                badge.Hide(forgetsNews: isCovered || desk.IsShown);
+                badge.Hide(forgetsNews: isCovered || hasNotices);
             }
             if (showsBadge || desk.IsShown || isCovered)
             {

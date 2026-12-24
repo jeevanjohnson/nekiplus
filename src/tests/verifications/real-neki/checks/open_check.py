@@ -5,6 +5,7 @@ import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
+from statistics import fmean
 
 from checking.picture import Area, Picture
 from checking.real_neki import (keep_logs, last_words, leave_all_screens,
@@ -48,8 +49,10 @@ NEKIPLUS_PROFILE, LOCAL_PROFILE, CLOSE = (640, 148), (640, 222), (640, 297)
 MENU_IS_DARK = 25
 UNDER_BUTTONS = Area(700, 380, 1000, 540)
 UNDER_CARD = Area(5, 84, 240, 125)
-BORDER_LINE, SONG_SELECT_BORDER = Area(20, 100, 260, 101), Area(600, 615, 650, 617)
-BORDER_GLOW = 15
+BORDER, ON_BORDER = Area(8, 86, 180, 128), (240, 118)
+SONG_SELECT_NUMBER, ON_SONG_SELECT_BORDER = Area(866, 618, 888, 632), (640, 625)
+BORDER_DROPS_SECONDS = 7
+WORDS_ARE_LIGHT, WINDOW_IS_OVER_IT, WORDS_STAND_OUT = 130, 20, 4
 USERNAME_BOX, PLAYS_FILTER = (268, 344), Area(266, 117, 1015, 137)
 OPTIONS_BACK, NEW_NAME = (40, 687), "tester"
 
@@ -305,9 +308,28 @@ def open_profile_menu(guest: Visit, name: str, card: tuple[int, int]) -> Picture
     return guest.keep_when_still(f"{name} profile menu", PLAYS_FILTER)
 
 
-def expect_border(guest: Visit, name: str, line: Area) -> None:
-    guest.expect(f"{name}: the notification border stays in view",
-                 lambda now: now.part(line).light > BORDER_GLOW)
+def expect_border(guest: Visit, name: str, before: Picture, border: Area,
+                  spot: tuple[int, int]) -> None:
+    """The words from before are still there. On top of the window, or lit up by the
+    mouse, they would be far brighter. Artwork can be as bright, but not in their shape."""
+    guest.remote.move(*spot)
+    words = before.part(border)
+    guest.expect(f"the notification border shows through the {name}, also under the mouse",
+                 lambda now: shows_words(now.part(border), words))
+
+
+def shows_words(now: Picture, words: Picture) -> bool:
+    is_word = [light > WORDS_ARE_LIGHT for light in words.greens]
+    in_words = [light for light, word in zip(now.greens, is_word, strict=True) if word]
+    beside = [light for light, word in zip(now.greens, is_word, strict=True) if not word]
+    return (now.brightest < WINDOW_IS_OVER_IT and bool(in_words)
+            and fmean(in_words) - fmean(beside) > WORDS_STAND_OUT)
+
+
+def expect_border_awake(guest: Visit) -> None:
+    guest.remote.move(*ON_BORDER)
+    guest.expect("the mouse lights up the border again when the menu is closed",
+                 lambda now: now.part(BORDER).brightest > WORDS_ARE_LIGHT)
 
 
 def expect_menu_closed(guest: Visit, name: str) -> None:
@@ -321,9 +343,10 @@ def use_profile_menu(guest: Visit) -> None:
     before = guest.keep_when_still("under the card", UNDER_CARD)
 
     open_profile_menu(guest, "guest", CARD)
-    expect_border(guest, "profile menu", BORDER_LINE)
+    expect_border(guest, "profile menu", before, BORDER, ON_BORDER)
     guest.remote.click(*CLOSE)
     expect_menu_closed(guest, "close closes the menu")
+    expect_border_awake(guest)
     open_profile_menu(guest, "again", CARD)
     guest.remote.press("escape")
     expect_menu_closed(guest, "escape closes the menu")
@@ -343,28 +366,36 @@ def use_profile_menu(guest: Visit) -> None:
     guest.remote.click(*OPTIONS_BACK)
     time.sleep(STILL_SECONDS)
 
+    before = guest.keep("border before the top plays")
     menu = open_profile_menu(guest, "with a name", CARD)
     guest.remote.click(*LOCAL_PROFILE)
     plays = guest.keep_when_still("top plays", PLAYS_FILTER)
     guest.stage.check("the local button opens the top plays",
                       plays.differs(menu, PLAYS_FILTER)
                       and plays.part(UNDER_BUTTONS).light < MENU_IS_DARK, "")
-    expect_border(guest, "top plays", BORDER_LINE)
+    expect_border(guest, "top plays", before, BORDER, ON_BORDER)
     guest.remote.press("escape")
     expect_menu_closed(guest, "escape closes the top plays")
 
-    for place in (PLAY, SOLO):
+
+def use_profile_menu_in_song_select(guest: Visit) -> None:
+    guest.look("main menu before song select", "Menu")
+    for place in (LOGO, PLAY, SOLO):
         guest.remote.click(*place)
         time.sleep(STILL_SECONDS)
     guest.look("song select", "SelectPlay")
+    time.sleep(BORDER_DROPS_SECONDS)
+    before = guest.keep("border in song select")
     open_profile_menu(guest, "song select", SONG_SELECT_CARD)
-    expect_border(guest, "song select", SONG_SELECT_BORDER)
+    expect_border(guest, "menu in song select", before,
+                  SONG_SELECT_NUMBER, ON_SONG_SELECT_BORDER)
     guest.remote.click(*CLOSE)
     expect_menu_closed(guest, "close goes back to song select")
 
 
 def check_profile_menu(stage: Stage) -> None:
     visit(stage, use_profile_menu)
+    visit(stage, use_profile_menu_in_song_select)
     name = read_config(stage.folder, "Username")
     stage.check("without a name the local button opens the username option",
                 name == NEW_NAME, name)
