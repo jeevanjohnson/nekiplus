@@ -27,8 +27,10 @@ public static class RenderPatch
         hooks.RunFirst(board.Load, "ScoreboardFill", "Fill",
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldfld, board.Map));
+        LogoParts logo = LogoParts.Find(module);
+        LogoColourPatch.Apply(weaver, logo, hooks);
         GameMemberList.Embed(module, parts, client, options, results, dialogs, board,
-            TextButtonParts.Find(module));
+            TextButtonParts.Find(module), logo);
     }
 
     private static void StepTheClock(RenderParts parts, RenderHooks hooks)

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using NekiPlus.Runtime.Logo;
 
 namespace NekiPlus.Runtime.Rendering.Client
 {
@@ -15,6 +16,8 @@ namespace NekiPlus.Runtime.Rendering.Client
         public const string TabKey = "NekiPlusRenderTab";
         public const string VolumeKey = "NekiPlusRenderVolume";
         public const string ResultsKey = "NekiPlusRenderResults";
+        public const string LogoInsideKey = "NekiPlusLogoInside";
+        public const string LogoLettersKey = "NekiPlusLogoLetters";
         public const string Background = "Background";
         public const string Fast = "Fast";
 
@@ -61,6 +64,17 @@ namespace NekiPlus.Runtime.Rendering.Client
         {
             get => Text(FolderKey);
             set => Set(FolderKey, value);
+        }
+
+        public LogoColours Logo
+        {
+            get => LogoColours.Read(
+                Text(LogoInsideKey), Text(LogoLettersKey));
+            set
+            {
+                Set(LogoInsideKey, ColourText.Of(value.Inside));
+                Set(LogoLettersKey, ColourText.Of(value.Letters));
+            }
         }
 
         public object Setting(string key)

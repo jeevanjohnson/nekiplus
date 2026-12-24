@@ -22,9 +22,19 @@ FRIENDS_PAGE = Area(960, 140, 1250, 380)
 FRIENDS_FIELD = Area(970, 98, 1180, 118)
 MAPS = Area(860, 200, 1120, 560)
 PAGE_IS_DARK = 25
+OPTIONS, MAINTENANCE, LOGO_COLOURS = (850, 405), (29, 600), (272, 464)
+IN_OPTIONS, TO_THE_END = (250, 400), -30
+OPTIONS_LIST = Area(80, 80, 420, 480)
+EMPTY_SPOT, WHITE, CURSOR_PIXELS = (1000, 532), (255, 255, 255), 20
+NEKI_HIDES_CURSOR_SECONDS = 7
+HEX_BOX, LETTERS_TAB, DONE = (1010, 496), (1180, 97), (1204, 676)
+BLUE, GOLD = (0x1B, 0x2A, 0x6B), (0xFF, 0xD1, 0x66)
+MENU_LOGO = Area(480, 200, 850, 540)
+SONG_SELECT_LOGO = Area(1130, 580, 1280, 720)
 RENDER_VIDEO, NOWHERE = (1080, 700), (700, 600)
 RENDER_BUTTON = Area(1110, 682, 1200, 707)
 RESULTS_SCORE = Area(10, 120, 530, 180)
+MANY_PIXELS, SOME_PIXELS = 10_000, 500
 
 
 class WrongScreen(Exception):
@@ -157,9 +167,81 @@ def use_mouse_and_keys(guest: Visit) -> None:
     guest.expect("neki does not get that text", lambda now: not now.differs(field, FRIENDS_PAGE))
 
 
+def shows_colours(picture: Picture, area: Area, least: int) -> bool:
+    return picture.shows(BLUE, area) > least and picture.shows(GOLD, area) > least / 10
+
+
+def shows_cursor(picture: Picture, place: tuple[int, int]) -> bool:
+    x, y = place
+    return picture.shows(WHITE, Area(x - 8, y - 8, x + 8, y + 8)) > CURSOR_PIXELS
+
+
+def keep_cursor_moving(guest: Visit) -> None:
+    """The main menu hides a cursor that neki thinks is left alone."""
+    x, y = EMPTY_SPOT
+    end = time.monotonic() + NEKI_HIDES_CURSOR_SECONDS
+    while time.monotonic() < end:
+        for step in range(10):
+            guest.remote.move(x + step, y)
+        time.sleep(0.1)
+    guest.remote.move(x, y)
+
+
+def pick_logo_colours(guest: Visit) -> None:
+    guest.look("main menu", "Menu")
+    for place in (LOGO, OPTIONS, MAINTENANCE):
+        guest.remote.click(*place)
+        time.sleep(STILL_SECONDS)
+    guest.remote.move(*IN_OPTIONS)
+    guest.remote.turn_wheel(TO_THE_END)
+    guest.keep_when_still("options", OPTIONS_LIST)
+    guest.remote.click(*LOGO_COLOURS)
+    keep_cursor_moving(guest)
+    guest.expect("the cursor stays while it moves over nekiplus's page",
+                 lambda now: shows_cursor(now, EMPTY_SPOT))
+    time.sleep(NEKI_HIDES_CURSOR_SECONDS)
+    guest.expect("the cursor stays when it rests there",
+                 lambda now: shows_cursor(now, EMPTY_SPOT))
+    guest.remote.click(*HEX_BOX)
+    guest.remote.type("1b2a6b")
+    guest.remote.click(*LETTERS_TAB)
+    guest.remote.click(*HEX_BOX)
+    guest.remote.type("ffd166")
+    guest.expect("the logo changes while picking",
+                 lambda now: shows_colours(now, MENU_LOGO, MANY_PIXELS))
+    guest.remote.click(*DONE)
+    time.sleep(STILL_SECONDS)
+    guest.expect("the cursor stays when the page closes",
+                 lambda now: shows_cursor(now, DONE))
+    guest.remote.move(*EMPTY_SPOT)
+    guest.expect("the cursor shows on the menu",
+                 lambda now: shows_cursor(now, EMPTY_SPOT))
+    time.sleep(NEKI_HIDES_CURSOR_SECONDS)
+    guest.expect("neki still hides a resting cursor on its menu",
+                 lambda now: not shows_cursor(now, EMPTY_SPOT))
+
+
+def find_logo_colours(guest: Visit) -> None:
+    guest.look("main menu after a restart", "Menu")
+    guest.expect("the colours are back after a restart",
+                 lambda now: shows_colours(now, MENU_LOGO, MANY_PIXELS))
+    for place in (LOGO, PLAY, SOLO):
+        guest.remote.click(*place)
+        time.sleep(STILL_SECONDS)
+    guest.look("song select", "SelectPlay")
+    guest.expect("song select has the colours too",
+                 lambda now: shows_colours(now, SONG_SELECT_LOGO, SOME_PIXELS))
+
+
+def use_logo_colours(stage: Stage) -> None:
+    visit(stage, pick_logo_colours)
+    visit(stage, find_logo_colours)
+
+
 WALKS: dict[str, Callable[[Stage], None]] = {
     "menu": lambda stage: visit(stage, look_at_menu),
     "scores": lambda stage: visit(stage, look_at_scores, stage.replay),
+    "logo": use_logo_colours,
     "input": lambda stage: visit(stage, use_mouse_and_keys),
 }
 

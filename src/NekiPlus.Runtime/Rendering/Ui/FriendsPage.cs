@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
 using NekiPlus.Runtime.Rendering.Client;
@@ -19,7 +18,6 @@ namespace NekiPlus.Runtime.Rendering.Ui
         private const float TitleSize = 21f;
         private const float LineUnits = 13f;
         private const float EntryUnits = 20f;
-        private const double SlideMs = 220;
 
         private readonly FriendEditor editor;
         private readonly ProfilePictures pictures;
@@ -31,7 +29,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
         private readonly Surface surface;
         private readonly SurfaceGroup surfaces;
         private readonly Backdrop backdrop = new Backdrop();
-        private readonly Stopwatch opened = new Stopwatch();
+        private readonly SlideIn slide = new SlideIn();
         private bool showsProfiles;
         private int shownPictures;
 
@@ -52,7 +50,6 @@ namespace NekiPlus.Runtime.Rendering.Ui
 
         public void Draw(Stage stage)
         {
-            opened.Start();
             ShowNewPictures();
             float unit = Painter.UnitFor(stage.Size);
             float margin = MarginUnits * unit;
@@ -61,7 +58,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
                 stage.Size.Width - margin - width, margin,
                 width, stage.Size.Height - (margin * 2)));
             RectangleF now = surface.Place;
-            now.X += LeftToSlide() * (width + margin);
+            now.X += slide.Left() * (width + margin);
             backdrop.Draw(stage, now, RoundUnits * unit);
             surface.DrawAt(stage, unit, now.Location);
         }
@@ -116,14 +113,6 @@ namespace NekiPlus.Runtime.Rendering.Ui
         {
             surfaces.Dispose();
             backdrop.Dispose();
-        }
-
-        // Quick at first, then slower: 1 is off the screen, 0 in place.
-        private float LeftToSlide()
-        {
-            double left = 1 - Math.Min(
-                1, opened.Elapsed.TotalMilliseconds / SlideMs);
-            return (float)(left * left * left);
         }
 
         private void ShowNewPictures()

@@ -6,6 +6,7 @@ from pathlib import Path
 
 BYTES = 4
 CHANGED = 2.0
+CLOSE = 3
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,14 @@ class Picture:
         mine, theirs = self.part(area).pixels[1::BYTES], other.part(area).pixels[1::BYTES]
         change = sum(abs(one - two) for one, two in zip(mine, theirs, strict=True))
         return change / len(mine) > CHANGED
+
+    def shows(self, colour: tuple[int, int, int], area: Area) -> int:
+        """How many pixels in the area have this red, green and blue, give or take a little."""
+        red, green, blue = colour
+        pixels = self.part(area).pixels
+        channels = zip(pixels[2::BYTES], pixels[1::BYTES], pixels[0::BYTES], strict=True)
+        return sum(abs(r - red) <= CLOSE and abs(g - green) <= CLOSE and abs(b - blue) <= CLOSE
+                   for r, g, b in channels)
 
     def save(self, path: Path) -> None:
         colours = bytearray(self.width * self.height * 3)

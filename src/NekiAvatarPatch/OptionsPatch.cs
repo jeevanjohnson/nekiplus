@@ -86,6 +86,7 @@ public static class OptionsPatch
         add.ParamDefs.Add(new ParamDefUser("sections", 1));
         Local created = new Local(section.DeclaringType.ToTypeSig());
         add.Body.Variables.Add(created);
+        IMethod withLogoButton = RuntimeCalls.ForType(runtime.WithLogoButton, item);
         IMethod withLast = RuntimeCalls.ForType(runtime.SectionsWithLast, item);
 
         return weaver.Add(options, add, new[]
@@ -105,6 +106,7 @@ public static class OptionsPatch
             Instruction.Create(OpCodes.Ldnull),
             Instruction.Create(OpCodes.Newobj, checkbox),
             Instruction.Create(OpCodes.Stelem_Ref),
+            Instruction.Create(OpCodes.Call, withLogoButton),
             Instruction.Create(OpCodes.Callvirt, setChildren),
             Instruction.Create(OpCodes.Ldarg_0),
             Instruction.Create(OpCodes.Ldloc, created),

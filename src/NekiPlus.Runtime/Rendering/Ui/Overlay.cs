@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using NekiPlus.Runtime.Logo;
 using NekiPlus.Runtime.Rendering.Client;
 using NekiPlus.Runtime.Rendering.Gl;
 
@@ -54,6 +55,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
             queue.Update(isPlaying);
             FolderPicker.Update();
             options.Update();
+            LogoHost.Update(game);
             dialogFit.Update();
             resultsButton.Update();
             FinishFetch();
@@ -216,6 +218,26 @@ namespace NekiPlus.Runtime.Rendering.Ui
             Close();
             page = new FriendsPage(
                 game.FriendEditor(), profilePictures, Close);
+        }
+
+        public object LogoButton()
+        {
+            return new OptionsControls(game).Button(
+                "Logo colours", GameTheme.Grey, OpenLogoColours);
+        }
+
+        private void OpenLogoColours()
+        {
+            if (LogoHost.Stored == null)
+            {
+                return;
+            }
+            Close();
+            LogoColourEditor editor = new LogoColourEditor(
+                game.Settings.Logo, LogoHost.Show,
+                colours => game.Settings.Logo = colours);
+            page = new LogoColoursPage(
+                editor, LogoHost.Stored, Close);
         }
 
         private RenderScreen RenderPage(ScoreMap score, Size size)

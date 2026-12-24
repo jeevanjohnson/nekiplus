@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -10,6 +11,9 @@ namespace NekiPlus.Runtime.Rendering.Ui
     public static class ClientHost
     {
         private const string LogName = "nekiplus renders.log";
+
+        private static readonly Stopwatch SinceMouseHeld =
+            Stopwatch.StartNew();
 
         private static Overlay? overlay;
         private static InputFilter? input;
@@ -43,6 +47,18 @@ namespace NekiPlus.Runtime.Rendering.Ui
         public static bool GameCursor(bool wanted)
         {
             return wanted && !ShowsRenderScreen;
+        }
+
+        // neki counts no mouse moves while the overlay holds the mouse, and
+        // its main menu hides a cursor that looks left alone.
+        public static int CursorIdleTime(int milliseconds)
+        {
+            if (overlay?.HoldsMouse == true)
+            {
+                SinceMouseHeld.Restart();
+            }
+            return (int)Math.Min(
+                milliseconds, SinceMouseHeld.ElapsedMilliseconds);
         }
 
         // The key that closed a window stays hidden until it is let go.
@@ -97,6 +113,16 @@ namespace NekiPlus.Runtime.Rendering.Ui
             IEnumerable<T> all = sections;
             Safely(() => all = sections
                 .Concat(new[] { (T)Ready().Options.Section() })
+                .ToArray());
+            return all;
+        }
+
+        public static IEnumerable<T> WithLogoButton<T>(
+            IEnumerable<T> options)
+        {
+            IEnumerable<T> all = options;
+            Safely(() => all = options
+                .Concat(new[] { (T)Ready().LogoButton() })
                 .ToArray());
             return all;
         }

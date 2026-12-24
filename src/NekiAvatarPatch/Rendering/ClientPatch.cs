@@ -30,6 +30,7 @@ public static class ClientPatch
         AskBeforeExit(client, hooks);
         KeepMusicOff(client, hooks);
         ShowWindowsCursor(client, hooks);
+        KeepCursorShown(weaver, client, hooks);
         AddOptions(weaver, hooks);
         hooks.Skip(client.ImportFiles);
     }
@@ -143,6 +144,18 @@ public static class ClientPatch
         }
         hooks.PassStoredThrough(client.CursorChoice, fields[0], Host, "GameCursor");
         hooks.PassStoredThrough(client.CursorChoice, fields[1], Host, "WindowsCursor");
+    }
+
+    private static void KeepCursorShown(Weaver weaver, ClientParts client, RenderHooks hooks)
+    {
+        const int hidesAfter = 5000;
+        WovenMethod choice = weaver.Into(client.CursorChoice);
+        Instruction limit = choice.Place("cursor idle limit", instruction =>
+            instruction.IsLdcI4() && instruction.GetLdcI4Value() == hidesAfter);
+        choice.Before(limit, Jumps.RunNewCode, new[]
+        {
+            Instruction.Create(OpCodes.Call, hooks.Method(Host, "CursorIdleTime")),
+        });
     }
 
     private static void AddOptions(Weaver weaver, RenderHooks hooks)

@@ -12,6 +12,7 @@ namespace ScreenCheck
     // scores <osu folder> <patched neki.exe> <work folder>
     // fetch <osu folder> <patched neki.exe> <replay that is online> <work folder>
     // friends <osu folder> <pictures> <height>
+    // logo <osu folder> <logo picture> <pictures> <height>
     // button <osu folder> <patched neki.exe> <work folder>
     // picture <osu folder> <patched neki.exe> <work folder>, asks osu!
     // new <osu folder> <patched neki.exe> <replay> <work folder>
@@ -55,6 +56,11 @@ namespace ScreenCheck
                 case "friends":
                     int tall = int.Parse(arguments[3], CultureInfo.InvariantCulture);
                     new FriendsCheck(Screen(tall), report, arguments[2]).Run();
+                    break;
+                case "logo":
+                    int high = int.Parse(arguments[4], CultureInfo.InvariantCulture);
+                    new LogoCheck(Screen(high), report,
+                        arguments[2], arguments[3]).Run();
                     break;
                 case "button":
                     ButtonCheck.Run(arguments[1], arguments[2],

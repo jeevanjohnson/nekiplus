@@ -6,6 +6,7 @@ from pathlib import Path
 from checking.stage import Part, Stage, map_of, run_part
 
 TOOL = Path(__file__).parent / "screen-check" / "bin" / "Release" / "net48" / "ScreenCheck.exe"
+LOGO = Path(__file__).parents[4] / "NekiAvatarPatch" / "Logo" / "menu-neki@2x.png"
 SMALL = (160, 90)
 IN_PLAY_SECOND, FROM_END_SECONDS = 3, 2
 
@@ -62,6 +63,10 @@ def check_friends(height: int) -> Part:
     return lambda stage: expect(stage, "friends", stage.osu, stage.pictures, height)
 
 
+def check_logo(height: int) -> Part:
+    return lambda stage: expect(stage, "logo", stage.osu, LOGO, stage.pictures, height)
+
+
 def check_queue(stage: Stage) -> None:
     expect(stage, "queue", *replay_game(stage), stage.pictures, stage.ffmpeg)
 
@@ -94,6 +99,7 @@ PARTS: dict[str, Part] = {
     "answers": check_answers, "button": check_button, "picture": check_picture,
     "strip": check_strip, "page-1080": check_page(1080), "page-720": check_page(720),
     "friends-1080": check_friends(1080), "friends-720": check_friends(720),
+    "logo-1080": check_logo(1080), "logo-720": check_logo(720),
     "queue": check_queue, "restart": check_restart,
 }
 

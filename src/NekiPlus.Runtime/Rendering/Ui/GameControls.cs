@@ -204,6 +204,22 @@ namespace NekiPlus.Runtime.Rendering.Ui
                 null)!;
         }
 
+        // Everything neki draws from its built-in picture shows the new one.
+        public void ReplacePicture(string name, Bitmap picture)
+        {
+            const int builtIn = 1;
+            MethodInfo load = Members.Method("loadPicture");
+            object source = Enum.ToObject(
+                load.GetParameters()[1].ParameterType, builtIn);
+            object? loaded = load.Invoke(
+                null, new object?[] { name, source, null });
+            if (loaded != null)
+            {
+                Members.Method("takePicture")
+                    .Invoke(loaded, new object[] { picture });
+            }
+        }
+
         // neki refuses web requests that are not its own.
         public ProfilePictures ProfilePictures()
         {

@@ -9,12 +9,14 @@ public static class GameMemberList
 
     public static void Embed(
         ModuleDefMD module, RenderParts parts, ClientParts client,
-        OptionsParts options, ResultsParts results, DialogParts dialogs, BoardParts board, TextButtonParts texts)
+        OptionsParts options, ResultsParts results, DialogParts dialogs, BoardParts board, TextButtonParts texts,
+        LogoParts logo)
     {
         IEnumerable<string> lines = Of(parts).Concat(Of(client)).Concat(Of(options)).Concat(Of(results))
             .Concat(Of(dialogs))
             .Concat(Of(board))
             .Concat(Of(texts))
+            .Concat(Of(logo))
             .Select(member => $"{member.Key}={member.Value.MDToken.Raw:X8}");
         byte[] text = Encoding.UTF8.GetBytes(string.Join("\n", lines));
         module.Resources.Add(new EmbeddedResource(
@@ -138,6 +140,15 @@ public static class GameMemberList
             ["whenEntered"] = texts.WhenEntered,
             ["whenLeft"] = texts.WhenLeft,
             ["whenClicked"] = texts.WhenClicked,
+        };
+    }
+
+    private static Dictionary<string, IMDTokenProvider> Of(LogoParts logo)
+    {
+        return new Dictionary<string, IMDTokenProvider>
+        {
+            ["loadPicture"] = logo.LoadPicture,
+            ["takePicture"] = logo.TakePicture,
         };
     }
 
