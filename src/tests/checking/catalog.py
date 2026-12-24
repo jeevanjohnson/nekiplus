@@ -101,6 +101,8 @@ CHECKS: tuple[Check, ...] = (
     game("friend-profiles/patched", "profile-check.ps1"),
     unit("friend-ranking", "FriendRanking", "FriendColour", "RankingMenu"),
     game("friend-ranking/patched", "friend-check.ps1"),
+    unit("gif-pictures", "Gif"),
+    stage("gif-pictures/game", "gif_check.py", "gif", replay=False, home="real-neki"),
     unit("global-ranking-pp", "PpOrder", "RankingMenu", "PersonalBest"),
     game("global-ranking-pp/patched", "patched-check.ps1"),
     unit("in-game-scoreboard-pp", "InGameScoreboard"),

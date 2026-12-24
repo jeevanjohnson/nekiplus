@@ -96,9 +96,11 @@ namespace NekiPlus.Runtime.Rendering.Ui
             if (isPlaying)
             {
                 Close();
+                GifHost.Rest();
             }
             else
             {
+                GifHost.Update(game);
                 friendsButton.Update();
             }
             if (ShowsRenderScreen && game.PlaysMusic)

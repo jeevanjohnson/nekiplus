@@ -32,6 +32,7 @@ public static class RenderPatch
         NoticeParts notices = NoticeParts.Find(module, parts, dialogs);
         ProfileCardParts card = ProfileCardParts.Find(parts.Game, notices.PlayerCard);
         ProfileMenuPatch.Apply(weaver, card, hooks);
+        GifPatch.Apply(weaver, ProfilePictureParts.Find(module, logo), hooks);
         GameMemberList.Embed(module, parts, client, options, results, dialogs, board,
             TextButtonParts.Find(module), logo, notices, card);
     }

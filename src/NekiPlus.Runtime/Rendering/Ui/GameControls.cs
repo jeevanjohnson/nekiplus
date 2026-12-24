@@ -219,9 +219,22 @@ namespace NekiPlus.Runtime.Rendering.Ui
                 null, new object?[] { name, source, null });
             if (loaded != null)
             {
-                Members.Method("takePicture")
-                    .Invoke(loaded, new object[] { picture });
+                PutPicture(loaded, picture);
             }
+        }
+
+        public void PutPicture(object texture, Bitmap picture)
+        {
+            Members.Method("takePicture")
+                .Invoke(texture, new object[] { picture });
+        }
+
+        // Nothing is left of a texture's size once neki has dropped it.
+        public Size SizeOf(object texture)
+        {
+            return new Size(
+                (int)Members.Method("pictureWidth").Invoke(texture, null)!,
+                (int)Members.Method("pictureHeight").Invoke(texture, null)!);
         }
 
         // neki refuses web requests that are not its own.
