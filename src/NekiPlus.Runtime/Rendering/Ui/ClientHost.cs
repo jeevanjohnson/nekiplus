@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -107,24 +106,9 @@ namespace NekiPlus.Runtime.Rendering.Ui
                 layer, score, watchButton != null));
         }
 
-        public static IEnumerable<T> WithSection<T>(
-            IEnumerable<T> sections)
+        public static void AddOptionsTab(object options)
         {
-            IEnumerable<T> all = sections;
-            Safely(() => all = sections
-                .Concat(new[] { (T)Ready().Options.Section() })
-                .ToArray());
-            return all;
-        }
-
-        public static IEnumerable<T> WithLogoButton<T>(
-            IEnumerable<T> options)
-        {
-            IEnumerable<T> all = options;
-            Safely(() => all = options
-                .Concat(new[] { (T)Ready().LogoButton() })
-                .ToArray());
-            return all;
+            Safely(() => Ready().OptionsTab.AddTo(options));
         }
 
         public static void AddFriendsButton(object layer)

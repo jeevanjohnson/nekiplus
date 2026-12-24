@@ -13,7 +13,7 @@ the patched neki shows the nekiplus logo wherever neki shows its own.
   pictures or without an icon is refused.
 - **C3**: the main menu and song select show the white framed "n+" and nothing
   of neki's logo. a click on it opens the menu and starts the map.
-- **C4**: options → maintenance → "nekiplus settings" has a "Logo colours" button.
+- **C4**: the "logo" card of the nekiplus tab in options has a "change" button.
   it opens a colour picker inside neki. a colour typed there shows on the main
   menu's logo while the picker is still open.
 - **C5**: after "done" and a restart, the main menu and song select show the

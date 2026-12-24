@@ -13,7 +13,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
         private readonly GameControls game;
         private readonly RenderQueue queue;
         private readonly Badge badge;
-        private readonly OptionsPart options;
+        private readonly OptionsTab optionsTab;
         private readonly DialogFit dialogFit;
         private readonly FriendsButton friendsButton;
         private readonly ResultsButton resultsButton;
@@ -32,7 +32,8 @@ namespace NekiPlus.Runtime.Rendering.Ui
             this.game = game;
             queue = new RenderQueue(game.Files, game.Settings);
             badge = new Badge(queue, OpenQueue);
-            options = new OptionsPart(game, queue, OpenQueue);
+            optionsTab = new OptionsTab(
+                game, queue, OpenQueue, OpenLogoColours);
             dialogFit = new DialogFit(game.Members);
             friendsButton = new FriendsButton(game, OpenFriends);
             resultsButton = new ResultsButton(game.Members);
@@ -45,7 +46,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
 
         public bool ShowsRenderScreen => page is RenderScreen;
 
-        public OptionsPart Options => options;
+        public OptionsTab OptionsTab => optionsTab;
 
         public FriendsButton FriendsButton => friendsButton;
 
@@ -54,7 +55,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
             bool isPlaying = game.IsInGameplay;
             queue.Update(isPlaying);
             FolderPicker.Update();
-            options.Update();
+            optionsTab.Update();
             LogoHost.Update(game);
             dialogFit.Update();
             resultsButton.Update();
@@ -218,12 +219,6 @@ namespace NekiPlus.Runtime.Rendering.Ui
             Close();
             page = new FriendsPage(
                 game.FriendEditor(), profilePictures, Close);
-        }
-
-        public object LogoButton()
-        {
-            return new OptionsControls(game).Button(
-                "Logo colours", GameTheme.Grey, OpenLogoColours);
         }
 
         private void OpenLogoColours()

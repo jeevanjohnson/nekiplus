@@ -24,7 +24,7 @@ videos need [ffmpeg](https://ffmpeg.org/download.html#build-windows), a free too
 - fixed leaderboard profile pictures
 - separate ranking menus for local, global, and friends boards, with score, pp, and selected-mod views where supported
 - global pp leaderboards, including your best-pp personal best and its place in the list
-- a setting under options > maintenance > nekiplus settings to show or hide score on pp leaderboards
+- a setting under options > nekiplus to show or hide score on pp leaderboards
 - with score hidden, pp leaderboards rank the in-game scoreboard by live pp too
 - an estimated place on the global score leaderboard when your best is outside the top 100, like "#1,300 of 10,972"
 - right-click a leaderboard score to open its osu! page or the player's profile in your browser

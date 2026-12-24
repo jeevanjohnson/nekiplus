@@ -18,10 +18,10 @@ public static class RenderPatch
         ObeyTheRemote(parts, hooks);
         CatchFrames(weaver, parts, hooks);
         ClientParts client = ClientParts.Find(module, parts);
-        OptionsParts options = OptionsParts.Find(module, client.Colour);
+        OptionsParts options = OptionsParts.Find(module);
         ResultsParts results = ResultsParts.Find(module, client.Score);
         DialogParts dialogs = DialogParts.Find(module, parts.Game, client.Dialog, options.Sprite);
-        ClientPatch.Apply(weaver, parts, client, results, hooks);
+        ClientPatch.Apply(weaver, parts, client, results, options, hooks);
         hooks.When("get_HidesMods", results.Mods);
         BoardParts board = BoardParts.Find(module, parts, client);
         hooks.RunFirst(board.Load, "ScoreboardFill", "Fill",

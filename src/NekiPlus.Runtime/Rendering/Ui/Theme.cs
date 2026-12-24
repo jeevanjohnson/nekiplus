@@ -8,6 +8,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
         public static readonly Color Back = Color.Black;
         public static readonly Color Glow = Color.FromArgb(37, 37, 39);
         public static readonly Color Card = Color.FromArgb(12, 12, 13);
+        public static readonly Color SolidCard = Color.FromArgb(235, Card);
         public static readonly Color Shade = Color.FromArgb(178, 0, 0, 0);
         public static readonly Color Text = Color.FromArgb(250, 250, 250);
         public static readonly Color SoftText = Color.FromArgb(212, 212, 212);

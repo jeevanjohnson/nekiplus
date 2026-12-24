@@ -41,7 +41,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
             float pixels = screen.Height / ScreenUnits;
             size = Size.Round(new SizeF(
                 place.Width * pixels, place.Height * pixels));
-            takePicture = TakePicture(members.Field("whitePixel").FieldType);
+            takePicture = members.Method("takePicture");
             picture = NewPicture();
             Show(isHot: false);
             object sprite = Sprite(place.Location);
@@ -79,15 +79,6 @@ namespace NekiPlus.Runtime.Rendering.Ui
         {
             using Bitmap bitmap = Paint(isHot);
             takePicture.Invoke(picture, new object[] { bitmap });
-        }
-
-        // The only thing neki's pictures do with a bitmap is copy it.
-        private static MethodInfo TakePicture(Type kind)
-        {
-            return kind.GetMethods(Any).Single(method =>
-                method.ReturnType == typeof(void)
-                && method.GetParameters().Select(one => one.ParameterType)
-                    .SequenceEqual(new[] { typeof(Bitmap) }));
         }
 
         private object NewPicture()

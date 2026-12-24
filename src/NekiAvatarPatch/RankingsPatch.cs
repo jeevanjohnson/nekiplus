@@ -49,7 +49,6 @@ public static class RankingsPatch
             weaver, leaderboard, DeletedScoreParts.Find(leaderboard, best, profiles), helpers.ReloadLeaderboard));
         weaver.Patch("map place", () => MapPlacePatch.Apply(
             weaver, songSelect, leaderboard, row, fetch, helpers, rankingByPp, rankingFriends));
-        weaver.Patch("options", () => OptionsPatch.Apply(weaver, calls, showScore));
         weaver.Patch("score links", () => ScoreLinksPatch.Apply(weaver, leaderboard.ScoreType));
         weaver.Patch("in-game scoreboard", () => InGameScoreboardPatch.Apply(
             weaver, songSelect, leaderboard, rankingByPp, showScore, ppByScoreId));

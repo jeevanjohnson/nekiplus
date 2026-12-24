@@ -56,7 +56,7 @@ $scoreMethods = 'get_OnlineId', 'get_Points', 'get_Combo', 'get_Player', 'get_Pl
 $added = @($types | ForEach-Object { $_.GetMethods($all) } | Where-Object {
     $_.Name -like 'NekiPlus*' -or ($_.DeclaringType -eq $score -and $scoreMethods -contains $_.Name)
 })
-Write-Result 'added methods found' ($added.Count -eq 32) "($($added.Count))"
+Write-Result 'added methods found' ($added.Count -eq 31) "($($added.Count))"
 foreach ($method in $added) {
     try {
         [Runtime.CompilerServices.RuntimeHelpers]::PrepareMethod($method.MethodHandle)
@@ -78,7 +78,6 @@ function Test-WholeType([Type]$type, [string]$label) {
 $byName = @{}
 foreach ($method in $added) { $byName[$method.Name] = $method }
 Test-WholeType $byName['NekiPlusSyncRankingMenus'].DeclaringType 'song select'
-Test-WholeType $byName['NekiPlusAddSettingsSection'].DeclaringType 'options'
 
 foreach ($key in 'NekiPlusRankingByPp', 'NekiPlusShowScoreOnPpBoards') {
     $field = $types | ForEach-Object { $_.GetField($key, $all) } | Where-Object { $_ } | Select-Object -First 1

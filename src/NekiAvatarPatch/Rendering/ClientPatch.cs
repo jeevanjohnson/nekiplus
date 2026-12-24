@@ -20,7 +20,7 @@ public static class ClientPatch
 
     public static void Apply(
         Weaver weaver, RenderParts parts, ClientParts client,
-        ResultsParts results, RenderHooks hooks)
+        ResultsParts results, OptionsParts options, RenderHooks hooks)
     {
         AddSettings(weaver);
         DrawOverGame(weaver, parts, hooks);
@@ -31,7 +31,7 @@ public static class ClientPatch
         KeepMusicOff(client, hooks);
         ShowWindowsCursor(client, hooks);
         KeepCursorShown(weaver, client, hooks);
-        AddOptions(weaver, hooks);
+        AddOptionsTab(weaver, options, hooks);
         hooks.Skip(client.ImportFiles);
     }
 
@@ -158,22 +158,17 @@ public static class ClientPatch
         });
     }
 
-    private static void AddOptions(Weaver weaver, RenderHooks hooks)
+    // Maintenance is neki's last tab, so ours goes right after it.
+    private static void AddOptionsTab(Weaver weaver, OptionsParts options, RenderHooks hooks)
     {
-        MethodDef build = ModuleSearch.Single(
-            ModuleSearch.MethodsWithBodies(weaver.Module).Where(method =>
-                method.Name != OptionsPatch.SectionMethodName
-                && RenderParts.Calls(method, null, OptionsPatch.SectionMethodName)),
-            "options build");
-        WovenMethod options = weaver.Into(build);
-        Instruction addSection = options.Place("nekiplus options section", instruction =>
-            instruction.Operand is IMethod called && called.Name == OptionsPatch.SectionMethodName);
-        TypeSig item = ((GenericInstSig)((IMethod)addSection.Operand)
-            .MethodSig.Params[0]).GenericArguments[0];
-        IMethod withSection = RuntimeCalls.ForType(hooks.Method(Host, "WithSection"), item);
-        options.After(addSection, Jumps.SkipNewCode, new[]
+        WovenMethod build = weaver.Into(options.Build);
+        Instruction maintenanceAdded = build.Code
+            .SkipWhile(instruction => instruction.Operand as string != OptionsParts.LastMaintenanceButton)
+            .FirstMatch(instruction => instruction.Operand == options.AddItem);
+        build.After(maintenanceAdded, Jumps.SkipNewCode, new[]
         {
-            Instruction.Create(OpCodes.Call, withSection),
+            Instruction.Create(OpCodes.Ldarg_0),
+            Instruction.Create(OpCodes.Call, hooks.Method(Host, "AddOptionsTab")),
         });
     }
 }

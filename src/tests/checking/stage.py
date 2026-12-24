@@ -81,6 +81,13 @@ def set_config(folder: Path, key: str, value: int | str) -> None:
         config.write_text("\n".join([*lines, f"{key} = {value}"]) + "\n", "utf-8")
 
 
+def read_config(folder: Path, key: str) -> str:
+    lines = [line for config in (folder / "data" / "config").glob("neki.*.cfg")
+             for line in config.read_text("utf-8").splitlines()]
+    return next((line.partition("=")[2].strip() for line in lines
+                 if line.split("=")[0].strip() == key), "")
+
+
 def map_hash(replay: Path) -> str:
     """A replay names its map only by the hash of the map's file."""
     data = replay.read_bytes()

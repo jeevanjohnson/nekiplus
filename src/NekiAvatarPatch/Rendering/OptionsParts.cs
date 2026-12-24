@@ -3,42 +3,38 @@ using dnlib.DotNet.Emit;
 
 namespace NekiAvatarPatch.Rendering;
 
+// How neki makes a tab in its options, and what a setting in it is made of.
 public sealed class OptionsParts
 {
-    private const string LastMaintenanceButton = "Migrate collections to stable";
-    private const string CheckboxAnchor = "Check for beatmap updates";
-    private const string LabelAnchor = "Internet is turned off in the launcher.";
-    private const string DropdownAnchor = "Frame rate outside gameplay";
+    public const string LastMaintenanceButton = "Migrate collections to stable";
+
     private const string TextBoxAnchor = "Client ID";
+    private const string BitmapType = "System.Drawing.Bitmap";
+    private const string WordList = "System.Collections.Generic.List`1<System.String>";
     private const int SpriteParameters = 5;
 
-    public required TypeDef Button { get; init; }
-    public required TypeDef Checkbox { get; init; }
-    public required TypeDef Label { get; init; }
-    public required TypeDef Dropdown { get; init; }
-    public required TypeDef Row { get; init; }
+    public required MethodDef Build { get; init; }
+    public required MethodDef AddItem { get; init; }
+    public required TypeDef Tab { get; init; }
+    public required FieldDef TabTitle { get; init; }
     public required TypeDef TextBox { get; init; }
-    public required TypeDef Section { get; init; }
     public required TypeDef Item { get; init; }
-    public required MethodDef Size { get; init; }
+    public required FieldDef Words { get; init; }
     public required MethodDef SetSize { get; init; }
     public required FieldDef Sprites { get; init; }
     public required MethodDef AddSprite { get; init; }
     public required MethodDef Sprite { get; init; }
-    public required FieldDef WhitePixel { get; init; }
     public required FieldDef SpriteScale { get; init; }
     public required FieldDef SpriteStretch { get; init; }
-    public required FieldDef SpriteColour { get; init; }
+    public required FieldDef SpriteStays { get; init; }
+    public required FieldDef SpriteBox { get; init; }
+    public required MethodDef PictureFrom { get; init; }
 
-    public static OptionsParts Find(ModuleDefMD module, TypeDef colour)
+    public static OptionsParts Find(ModuleDefMD module)
     {
         MethodDef build = Loading(module, LastMaintenanceButton);
-        TypeDef dropdown = MadeWith(build, DropdownAnchor);
-        TypeSig rows = dropdown.Methods
-            .FirstMatch(method => method.IsInstanceConstructor).MethodSig.Params[1];
         MethodDef sectionSetup = FindSectionSetup(build);
-        TypeDef section = sectionSetup.DeclaringType;
-        TypeDef item = section.BaseType.ResolveTypeDefThrow();
+        TypeDef item = sectionSetup.DeclaringType.BaseType.ResolveTypeDefThrow();
         IList<Instruction> body = sectionSetup.Body.Instructions;
         int made = IndexOf(body, instruction => instruction.OpCode == OpCodes.Newobj
             && ((IMethod)instruction.Operand).MethodSig.Params.Count == SpriteParameters);
@@ -50,37 +46,36 @@ public sealed class OptionsParts
             .ToList();
         int spritesRead = IndexOf(body, instruction => instruction.OpCode == OpCodes.Ldfld
             && ((FieldDef)instruction.Operand).DeclaringType == item);
+        TypeDef tab = FindTab(build, item);
+        TypeDef picture = sprite.MethodSig.Params[0].ToTypeDefOrRef().ResolveTypeDefThrow();
 
         return new OptionsParts
         {
-            Button = MadeWith(build, LastMaintenanceButton),
-            Checkbox = MadeWith(build, CheckboxAnchor),
-            Label = MadeWith(build, LabelAnchor),
-            Dropdown = dropdown,
-            Row = ((GenericInstSig)rows).GenericArguments[0].ToTypeDefOrRef().ResolveTypeDefThrow(),
+            Build = build,
+            AddItem = build.DeclaringType.Methods.Only(method => TakesOnly(method, item.FullName)
+                && method.HasBody
+                && method.Body.Instructions.Any(instruction => instruction.OpCode == OpCodes.Isinst
+                    && ((ITypeDefOrRef)instruction.Operand).ResolveTypeDef() == tab)),
+            Tab = tab,
+            TabTitle = tab.Fields.Only(field => field.FieldType.ElementType == ElementType.String),
             TextBox = MadeWith(Loading(module, TextBoxAnchor), TextBoxAnchor),
-            Section = section,
             Item = item,
-            Size = ModuleSearch.Single(
-                item.Methods.Where(method => method.MethodSig.Params.Count == 0
-                    && method.ReturnType.FullName == vector),
-                "option size"),
-            SetSize = ModuleSearch.Single(
-                item.Methods.Where(method => method.MethodSig.Params.Count == 1
-                    && method.MethodSig.Params[0].FullName == vector),
-                "option size setter"),
+            Words = item.Fields.Only(field => field.FieldType.FullName == WordList),
+            SetSize = item.Methods.Only(method => TakesOnly(method, vector)),
             Sprites = (FieldDef)body[spritesRead].Operand,
             AddSprite = ModuleSearch.FirstOf(
                 body.Skip(spritesRead).Select(instruction => instruction.Operand).OfType<MethodDef>(),
                 "option sprite add"),
             Sprite = sprite,
-            WhitePixel = body.Take(made)
-                .Where(instruction => instruction.OpCode == OpCodes.Ldsfld)
-                .Select(instruction => (FieldDef)instruction.Operand)
-                .Last(field => field.FieldType.FullName == sprite.MethodSig.Params[0].FullName),
             SpriteScale = set.Only(field => field.FieldType.ElementType == ElementType.R4),
             SpriteStretch = set.Only(field => field.FieldType.FullName == vector),
-            SpriteColour = set.Only(field => field.FieldType.FullName == colour.FullName),
+            SpriteStays = set.Only(field => field.FieldType.ElementType == ElementType.Boolean
+                && field.DeclaringType != sprite.DeclaringType),
+            SpriteBox = sprite.DeclaringType.Fields.Only(field => IsBox(field.FieldType)),
+            PictureFrom = picture.Methods.Only(method => method.IsStatic
+                && method.ReturnType.FullName == picture.FullName
+                && method.MethodSig.Params.Count == 2
+                && method.MethodSig.Params[0].FullName == BitmapType),
         };
     }
 
@@ -101,6 +96,21 @@ public sealed class OptionsParts
             "section setup");
     }
 
+    private static TypeDef FindTab(MethodDef build, TypeDef item)
+    {
+        return ModuleSearch.Single(
+            build.Body.Instructions
+                .Where(instruction => instruction.OpCode == OpCodes.Newobj)
+                .Select(instruction => ((IMethod)instruction.Operand).ResolveMethodDef())
+                .Where(made => made != null
+                    && made.DeclaringType.BaseType?.ResolveTypeDef() == item
+                    && made.MethodSig.Params.Count == 2
+                    && made.MethodSig.Params.All(IsEnum))
+                .Select(made => made!.DeclaringType)
+                .Distinct(),
+            "options tab");
+    }
+
     private static TypeDef MadeWith(MethodDef method, string text)
     {
         return method.Body.Instructions
@@ -118,6 +128,26 @@ public sealed class OptionsParts
             ModuleSearch.MethodsWithBodies(module)
                 .Where(method => ModuleSearch.LoadsString(method, text)),
             $"method with '{text}'");
+    }
+
+    private static bool TakesOnly(MethodDef method, string parameter)
+    {
+        return method.ReturnType.ElementType == ElementType.Void
+            && method.MethodSig.Params.Count == 1
+            && method.MethodSig.Params[0].FullName == parameter;
+    }
+
+    private static bool IsEnum(TypeSig type)
+    {
+        return type.ToTypeDefOrRef()?.ResolveTypeDef()?.IsEnum == true;
+    }
+
+    private static bool IsBox(TypeSig type)
+    {
+        TypeDef? box = type.ToTypeDefOrRef()?.ResolveTypeDef();
+        string[] edges = { "X", "Y", "Width", "Height" };
+        return box != null && edges.All(edge =>
+            box.FindField(edge)?.FieldType.ElementType == ElementType.R4);
     }
 
     private static int IndexOfText(IList<Instruction> body, string text)

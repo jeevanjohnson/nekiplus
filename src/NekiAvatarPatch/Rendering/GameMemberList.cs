@@ -149,6 +149,8 @@ public static class GameMemberList
         {
             ["loadPicture"] = logo.LoadPicture,
             ["takePicture"] = logo.TakePicture,
+            ["pictureWidth"] = logo.PictureWidth,
+            ["pictureHeight"] = logo.PictureHeight,
         };
     }
 
@@ -156,23 +158,21 @@ public static class GameMemberList
     {
         return new Dictionary<string, IMDTokenProvider>
         {
-            ["optionsButton"] = options.Button,
-            ["optionsCheckbox"] = options.Checkbox,
-            ["optionsLabel"] = options.Label,
-            ["optionsDropdown"] = options.Dropdown,
-            ["optionsRow"] = options.Row,
+            ["addOption"] = options.AddItem,
+            ["optionsTab"] = options.Tab,
+            ["optionsTabTitle"] = options.TabTitle,
             ["optionsTextBox"] = options.TextBox,
-            ["optionsSection"] = options.Section,
             ["optionsItem"] = options.Item,
-            ["optionsSize"] = options.Size,
+            ["optionsWords"] = options.Words,
             ["optionsSetSize"] = options.SetSize,
             ["optionsSprites"] = options.Sprites,
             ["addSprite"] = options.AddSprite,
             ["sprite"] = options.Sprite,
-            ["whitePixel"] = options.WhitePixel,
             ["spriteScale"] = options.SpriteScale,
             ["spriteStretch"] = options.SpriteStretch,
-            ["spriteColour"] = options.SpriteColour,
+            ["spriteStays"] = options.SpriteStays,
+            ["spriteBox"] = options.SpriteBox,
+            ["pictureFrom"] = options.PictureFrom,
         };
     }
 }

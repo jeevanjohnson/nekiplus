@@ -120,6 +120,7 @@ CHECKS: tuple[Check, ...] = (
     stage("real-neki/menu", "open_check.py", replay=False, home="real-neki"),
     stage("real-neki/scores", "open_check.py", home="real-neki"),
     stage("real-neki/input", "open_check.py", replay=False, home="real-neki"),
+    stage("real-neki/options", "open_check.py", replay=False, home="real-neki"),
     unit("replay-render", "Rendering"),
     game("replay-render/hooks", "jit-check.ps1"),
     game("replay-render/hooks-control", "jit-check.ps1", original=True),

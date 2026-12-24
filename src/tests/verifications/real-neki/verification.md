@@ -20,6 +20,8 @@ pictures and closes it. the player can keep working or play their own neki.
   without the variable `NEKIPLUS_REMOTE` nothing in neki changes.
 - **C7**: `src/tests/neki.py` keeps one neki open between commands, and names
   the error after a crash.
+- **C8**: options has a nekiplus tab. its switches and choices change on a click,
+  "reset" puts one back, the search finds them and neki saves them.
 
 ## Checks
 ### C1, C3, C4
@@ -30,6 +32,17 @@ pictures and closes it. the player can keep working or play their own neki.
   `keydown` line with `pass`. the search and friends page checks fail.
 - control for C4: in `checking/hidden_desktop.py` leave out `desktop=NAME`. the
   check on the player's screen fails. this shows a window.
+### C8
+- run: `python src/tests/check.py real-neki/options`. expect `failures=0`.
+- look at "options tab" in the evidence. it has the nekiplus title, the first
+  cards with no text cut off, and the "n+" icon at the left with both letters
+  level.
+- control: in `LiveSettings.Flip` leave out the `!`. the check on the saved
+  options fails.
+- by hand: start at 1280x720, pick 1920x1080 and then 1024x768 under graphics >
+  resolution. the tab stays sharp each time and clicks land where they should.
+- by hand, while a video renders: the first row of "replay videos" fills up and
+  shows the percent, the song and the time left. a click opens the queue.
 ### C2
 - control: in `LaunchSignal.Send` throw an `InvalidOperationException` instead
   of `signal.Set()`. `real-neki/menu` fails and names it with

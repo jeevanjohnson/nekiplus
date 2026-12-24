@@ -29,6 +29,6 @@
 - Expect: every line PASS, `failures=0`.
 ### S5
 - Run: publish the launcher, launch, turn the setting off in options >
-  maintenance > nekiplus settings, pick Global Ranking (pp) on a ranked map
+  nekiplus, pick Global Ranking (pp) on a ranked map
   and play it. Then turn the setting on and play from Local Ranking (pp).
 - Evidence: screenshots of the scoreboard in both plays.

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using NekiPlus.Runtime.Logo;
 
 namespace NekiPlus.Runtime.Rendering.Client
@@ -18,6 +19,7 @@ namespace NekiPlus.Runtime.Rendering.Client
         public const string ResultsKey = "NekiPlusRenderResults";
         public const string LogoInsideKey = "NekiPlusLogoInside";
         public const string LogoLettersKey = "NekiPlusLogoLetters";
+        public const string ScoreKey = "NekiPlusShowScoreOnPpBoards";
         public const string Background = "Background";
         public const string Fast = "Fast";
 
@@ -77,6 +79,28 @@ namespace NekiPlus.Runtime.Rendering.Client
             }
         }
 
+        public void Flip(string key)
+        {
+            Set(key, !Flag(key));
+        }
+
+        public bool IsUsual(string key)
+        {
+            return UsualOf(key) is bool isOn
+                ? isOn == Flag(key)
+                : UsualText(key) == Text(key);
+        }
+
+        public void Reset(string key)
+        {
+            if (UsualOf(key) is bool isOn)
+            {
+                Set(key, isOn);
+                return;
+            }
+            Set(key, UsualText(key));
+        }
+
         public object Setting(string key)
         {
             return settings[key];
@@ -116,6 +140,20 @@ namespace NekiPlus.Runtime.Rendering.Client
                     && (typeof(T) == typeof(bool)
                         || method.Name == "SetValue"))
                 .Invoke(setting, new object?[] { value });
+        }
+
+        private string UsualText(string key)
+        {
+            return UsualOf(key)?.ToString() ?? string.Empty;
+        }
+
+        // The usual value is the only field neki leaves open.
+        private object? UsualOf(string key)
+        {
+            object setting = settings[key];
+            return setting.GetType()
+                .GetFields(BindingFlags.Instance | BindingFlags.Public)
+                .Single().GetValue(setting);
         }
     }
 }

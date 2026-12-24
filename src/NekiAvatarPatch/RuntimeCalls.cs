@@ -13,8 +13,6 @@ public sealed class RuntimeCalls
         NoteWhenEmpty = weaver.Runtime("LeaderboardNote", "WhenEmpty");
         RowScoreLine = weaver.Runtime("RowText", "ScoreLine");
         RowSideText = weaver.Runtime("RowText", "SideText");
-        SectionsWithLast = weaver.Runtime("Sections", "WithLast");
-        WithLogoButton = weaver.Runtime("Rendering.Ui.ClientHost", "WithLogoButton");
         PoolClear = weaver.Runtime("PersonalBestPool", "Clear");
         PoolAdd = weaver.Runtime("PersonalBestPool", "Add");
         PoolOf = weaver.Runtime("PersonalBestPool", "Of");
@@ -29,8 +27,6 @@ public sealed class RuntimeCalls
     public IMethod NoteWhenEmpty { get; }
     public IMethod RowScoreLine { get; }
     public IMethod RowSideText { get; }
-    public IMethod SectionsWithLast { get; }
-    public IMethod WithLogoButton { get; }
     public IMethod PoolClear { get; }
     public IMethod PoolAdd { get; }
     public IMethod PoolOf { get; }

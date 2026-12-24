@@ -15,10 +15,10 @@
   .NET Framework, and real neki score objects sort through the runtime.
 - **P5**: The launcher writes `NekiPlus.Runtime.dll` next to the patched exe and
   replaces a stale copy.
-- **P7**: With "Show score on pp leaderboards and in-game" off, a row that has pp reads
+- **P7**: With "show score on pp leaderboards" off, a row that has pp reads
   "pp: <pp> (<combo>x)" and its side text drops the pp line; rows without pp and
-  the option on keep neki's text. The Maintenance tab gets a "nekiplus settings"
-  section with that checkbox, on by default.
+  the option on keep neki's text. The nekiplus tab in the options has that
+  switch, on by default.
 - **P8**: On a pp board the personal best is the player's highest-pp local
   score or own row (online pp first, local pp otherwise), placed and ranked by
   pp in place of the player's row; it has no rank when it misses a full board;

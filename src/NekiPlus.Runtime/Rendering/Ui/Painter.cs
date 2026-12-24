@@ -39,8 +39,13 @@ namespace NekiPlus.Runtime.Rendering.Ui
 
         public static float UnitFor(Size screen)
         {
-            return Math.Min(screen.Height / ScreenHeightUnits,
+            return Math.Min(UnitForHeight(screen.Height),
                 screen.Width / ScreenWidthUnits);
+        }
+
+        public static float UnitForHeight(int height)
+        {
+            return height / ScreenHeightUnits;
         }
 
         public float Units(float units)

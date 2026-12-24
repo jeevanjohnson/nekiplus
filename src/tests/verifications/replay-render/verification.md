@@ -141,7 +141,7 @@
   `queue` have no backdrop, because only the side panel is drawn.
 - In the game, open a local score's results screen. Expect: a "render video"
   tab at the bottom right; a click opens the render screen for that score.
-- Untick `Show "Render video" on the results screen` in Options. Expect: the button is
+- Turn `"Render video" button on results` off in options > nekiplus. Expect: the button is
   gone the next time the results open.
 - Do the same with another player's score from the online ranking. Expect:
   the button is there too; a click says "Downloading the replay..." and then

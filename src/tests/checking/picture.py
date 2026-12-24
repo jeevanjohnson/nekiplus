@@ -16,6 +16,10 @@ class Area:
     right: int
     bottom: int
 
+    @property
+    def middle(self) -> tuple[int, int]:
+        return (self.left + self.right) // 2, (self.top + self.bottom) // 2
+
 
 @dataclass(frozen=True)
 class Picture:

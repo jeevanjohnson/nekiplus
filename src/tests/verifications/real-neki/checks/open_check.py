@@ -11,7 +11,7 @@ from checking.real_neki import (keep_logs, last_words, leave_all_screens,
                                 own_errors, start, take_control, wait_for_screen, wait_until,
                                 wait_until_drawn)
 from checking.remote import RemoteError
-from checking.stage import Stage, run_part
+from checking.stage import Stage, read_config, run_part
 from player_watch import PlayerWatch
 
 STILL_SECONDS = 1
@@ -22,9 +22,8 @@ FRIENDS_PAGE = Area(960, 140, 1250, 380)
 FRIENDS_FIELD = Area(970, 98, 1180, 118)
 MAPS = Area(860, 200, 1120, 560)
 PAGE_IS_DARK = 25
-OPTIONS, MAINTENANCE, LOGO_COLOURS = (850, 405), (29, 600), (272, 464)
-IN_OPTIONS, TO_THE_END = (250, 400), -30
-OPTIONS_LIST = Area(80, 80, 420, 480)
+OPTIONS, OPTIONS_TAB, LOGO_COLOURS = (850, 405), (30, 628), (400, 464)
+IN_OPTIONS, NOTCHES_TO_THE_END = (250, 400), 10
 EMPTY_SPOT, WHITE, CURSOR_PIXELS = (1000, 532), (255, 255, 255), 20
 NEKI_HIDES_CURSOR_SECONDS = 7
 HEX_BOX, LETTERS_TAB, DONE = (1010, 496), (1180, 97), (1204, 676)
@@ -35,6 +34,14 @@ RENDER_VIDEO, NOWHERE = (1080, 700), (700, 600)
 RENDER_BUTTON = Area(1110, 682, 1200, 707)
 RESULTS_SCORE = Area(10, 120, 530, 180)
 MANY_PIXELS, SOME_PIXELS = 10_000, 500
+ASIDE = (600, 650)
+OPTIONS_LIST = Area(90, 170, 455, 650)
+SCORE_SWITCH = Area(404, 350, 443, 374)
+FAST = Area(362, 518, 438, 538)
+PAUSE_SWITCH = Area(404, 575, 443, 599)
+RESET_PAUSE = (309, 587)
+SAVED_OPTIONS = {"NekiPlusShowScoreOnPpBoards": "0", "NekiPlusRenderSpeed": "Fast",
+                 "NekiPlusRenderPause": "1"}
 
 
 class WrongScreen(Exception):
@@ -189,11 +196,13 @@ def keep_cursor_moving(guest: Visit) -> None:
 
 def pick_logo_colours(guest: Visit) -> None:
     guest.look("main menu", "Menu")
-    for place in (LOGO, OPTIONS, MAINTENANCE):
+    for place in (LOGO, OPTIONS, OPTIONS_TAB):
         guest.remote.click(*place)
         time.sleep(STILL_SECONDS)
     guest.remote.move(*IN_OPTIONS)
-    guest.remote.turn_wheel(TO_THE_END)
+    for _ in range(NOTCHES_TO_THE_END):
+        guest.remote.turn_wheel(-1)
+        time.sleep(STILL_SECONDS / 5)
     guest.keep_when_still("options", OPTIONS_LIST)
     guest.remote.click(*LOGO_COLOURS)
     keep_cursor_moving(guest)
@@ -238,10 +247,38 @@ def use_logo_colours(stage: Stage) -> None:
     visit(stage, find_logo_colours)
 
 
+def change_options(guest: Visit) -> None:
+    guest.look("main menu", "Menu")
+    for place in (LOGO, OPTIONS, OPTIONS_TAB):
+        guest.remote.click(*place)
+        time.sleep(STILL_SECONDS)
+    guest.remote.move(*ASIDE)
+    start = guest.keep_when_still("options tab", OPTIONS_LIST)
+    for name, area in (("score", SCORE_SWITCH), ("speed", FAST), ("pause", PAUSE_SWITCH)):
+        guest.remote.click(*area.middle)
+        guest.remote.move(*ASIDE)
+        guest.expect(f"a click changes the {name} option",
+                     lambda now, area=area: now.differs(start, area))
+    guest.remote.click(*RESET_PAUSE)
+    guest.remote.move(*ASIDE)
+    guest.expect("reset turns the pause option back",
+                 lambda now: not now.differs(start, PAUSE_SWITCH))
+    guest.remote.type("file name")
+    guest.expect("the search finds nekiplus's options",
+                 lambda now: now.differs(start, OPTIONS_LIST))
+
+
+def check_options(stage: Stage) -> None:
+    visit(stage, change_options)
+    saved = {key: read_config(stage.folder, key) for key in SAVED_OPTIONS}
+    stage.check("neki saves the options", saved == SAVED_OPTIONS, saved)
+
+
 WALKS: dict[str, Callable[[Stage], None]] = {
     "menu": lambda stage: visit(stage, look_at_menu),
     "scores": lambda stage: visit(stage, look_at_scores, stage.replay),
     "logo": use_logo_colours,
+    "options": check_options,
     "input": lambda stage: visit(stage, use_mouse_and_keys),
 }
 
