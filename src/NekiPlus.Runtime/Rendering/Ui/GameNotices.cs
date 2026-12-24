@@ -13,6 +13,12 @@ namespace NekiPlus.Runtime.Rendering.Ui
                 "you've successfully launched nekiplus!", NoticeTone.News);
         }
 
+        public static NoticeWords ProfilesComingSoon()
+        {
+            return new NoticeWords(
+                "nekiplus profiles are coming soon", NoticeTone.News);
+        }
+
         public static NoticeWords Downloading()
         {
             return new NoticeWords(

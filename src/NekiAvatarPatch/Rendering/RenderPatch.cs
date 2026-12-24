@@ -29,9 +29,11 @@ public static class RenderPatch
             Instruction.Create(OpCodes.Ldfld, board.Map));
         LogoParts logo = LogoParts.Find(module);
         LogoColourPatch.Apply(weaver, logo, hooks);
+        NoticeParts notices = NoticeParts.Find(module, parts, dialogs);
+        ProfileCardParts card = ProfileCardParts.Find(parts.Game, notices.PlayerCard);
+        ProfileMenuPatch.Apply(weaver, card, hooks);
         GameMemberList.Embed(module, parts, client, options, results, dialogs, board,
-            TextButtonParts.Find(module), logo,
-            NoticeParts.Find(module, parts, dialogs));
+            TextButtonParts.Find(module), logo, notices, card);
     }
 
     private static void StepTheClock(RenderParts parts, RenderHooks hooks)

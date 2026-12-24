@@ -22,11 +22,12 @@ namespace NekiPlus.Runtime.Rendering.Ui
         private INoticeCorner? corner;
 
         public NoticeDesk(
-            GameControls game, Action open, Action openQueue)
+            GameControls game, ProfileWindows windows,
+            Action open, Action openQueue)
         {
             this.game = game;
             NoticeLines lines = new NoticeLines(List, open);
-            screen = new NoticeScreen(game);
+            screen = new NoticeScreen(game, windows);
             border = new NoticeBorder(List, screen, lines);
             bell = new NoticeBell(List, lines, open, openQueue);
             sound = new NoticeSound(game.Members);
@@ -37,7 +38,8 @@ namespace NekiPlus.Runtime.Rendering.Ui
         public bool IsShown => corner != null;
 
         // A stack in use stays when the menu fades away.
-        private bool IsLit => held.IsHeld || screen.Light() >= LeastLight;
+        private bool IsLit => !screen.IsBehindWindow
+            && (held.IsHeld || screen.Light() >= LeastLight);
 
         public void Update(
             PointF mouse, bool isCovered, bool isPanelOpen)
@@ -47,7 +49,8 @@ namespace NekiPlus.Runtime.Rendering.Ui
             frame.Restart();
             corner = isCovered ? null : Corner(screen.Spot());
             List.HasPreviews = game.Settings.ShowsNotices;
-            if (corner != null || isPanelOpen)
+            bool hasRoom = corner != null && !screen.IsBehindWindow;
+            if (hasRoom || isPanelOpen)
             {
                 TakeIn();
             }
@@ -99,7 +102,8 @@ namespace NekiPlus.Runtime.Rendering.Ui
 
         private void Hold(PointF mouse)
         {
-            if (corner == null || List.Unread == 0)
+            if (corner == null || List.Unread == 0
+                || screen.IsBehindWindow)
             {
                 held.LetGo();
                 return;

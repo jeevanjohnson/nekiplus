@@ -51,6 +51,11 @@ namespace NekiPlus.Runtime.Rendering.Ui
         public bool IsFullyOffline => (bool)Members
             .Method("isFullyOffline").Invoke(null, null)!;
 
+        public bool IsInMultiplayer => (bool)Members
+            .Method("isInMultiplayer").Invoke(null, null)!;
+
+        public string ProfileName => GameCalls.Profile(Members);
+
         public PointF Cursor
         {
             get
@@ -166,14 +171,21 @@ namespace NekiPlus.Runtime.Rendering.Ui
             });
         }
 
-        public object ShowDialog(string title)
+        public object ShowDialog(string title, bool usesSkin = false)
         {
             object dialog = Activator.CreateInstance(
                 Members.Type("dialog"), Any, null,
-                new object[] { title, false }, null)!;
+                new object[] { title, usesSkin }, null)!;
             Members.Method("openDialog")
                 .Invoke(null, new[] { dialog });
             return dialog;
+        }
+
+        // The top plays, or the username option when no name is set.
+        public void OpenLocalProfile()
+        {
+            Members.Method("openLocalProfile")
+                .Invoke(null, new object?[] { null, EventArgs.Empty });
         }
 
         public bool IsExit(int wantedMode)

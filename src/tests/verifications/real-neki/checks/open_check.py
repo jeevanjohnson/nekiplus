@@ -43,6 +43,15 @@ RESET_PAUSE = (309, 587)
 DRAGGED_TO = (424, 200)
 SAVED_OPTIONS = {"NekiPlusShowScoreOnPpBoards": "0", "NekiPlusRenderSpeed": "Fast",
                  "NekiPlusRenderPause": "1"}
+CARD, SONG_SELECT_CARD = (100, 30), (760, 670)
+NEKIPLUS_PROFILE, LOCAL_PROFILE, CLOSE = (640, 148), (640, 222), (640, 297)
+MENU_IS_DARK = 25
+UNDER_BUTTONS = Area(700, 380, 1000, 540)
+UNDER_CARD = Area(5, 84, 240, 125)
+BORDER_LINE, SONG_SELECT_BORDER = Area(20, 100, 260, 101), Area(600, 615, 650, 617)
+BORDER_GLOW = 15
+USERNAME_BOX, PLAYS_FILTER = (268, 344), Area(266, 117, 1015, 137)
+OPTIONS_BACK, NEW_NAME = (40, 687), "tester"
 
 
 class WrongScreen(Exception):
@@ -289,11 +298,84 @@ def check_options(stage: Stage) -> None:
     stage.check("neki saves the options", saved == SAVED_OPTIONS, saved)
 
 
+def open_profile_menu(guest: Visit, name: str, card: tuple[int, int]) -> Picture:
+    guest.remote.click(*card)
+    guest.expect(f"{name}: a click on the card opens the profile menu",
+                 lambda now: now.part(UNDER_BUTTONS).light < MENU_IS_DARK)
+    return guest.keep_when_still(f"{name} profile menu", PLAYS_FILTER)
+
+
+def expect_border(guest: Visit, name: str, line: Area) -> None:
+    guest.expect(f"{name}: the notification border stays in view",
+                 lambda now: now.part(line).light > BORDER_GLOW)
+
+
+def expect_menu_closed(guest: Visit, name: str) -> None:
+    guest.expect(name, lambda now: now.part(UNDER_BUTTONS).light > MENU_IS_DARK)
+
+
+def use_profile_menu(guest: Visit) -> None:
+    guest.look("main menu", "Menu")
+    guest.remote.click(*LOGO)
+    time.sleep(STILL_SECONDS)
+    before = guest.keep_when_still("under the card", UNDER_CARD)
+
+    open_profile_menu(guest, "guest", CARD)
+    expect_border(guest, "profile menu", BORDER_LINE)
+    guest.remote.click(*CLOSE)
+    expect_menu_closed(guest, "close closes the menu")
+    open_profile_menu(guest, "again", CARD)
+    guest.remote.press("escape")
+    expect_menu_closed(guest, "escape closes the menu")
+
+    open_profile_menu(guest, "nekiplus", CARD)
+    guest.remote.click(*NEKIPLUS_PROFILE)
+    expect_menu_closed(guest, "the nekiplus button closes the menu")
+    guest.expect("a message shows under the card",
+                 lambda now: now.differs(before, UNDER_CARD))
+
+    open_profile_menu(guest, "without a name", CARD)
+    guest.remote.click(*LOCAL_PROFILE)
+    time.sleep(STILL_SECONDS)
+    guest.remote.click(*USERNAME_BOX)
+    guest.remote.type(NEW_NAME)
+    guest.remote.press("enter")
+    guest.remote.click(*OPTIONS_BACK)
+    time.sleep(STILL_SECONDS)
+
+    menu = open_profile_menu(guest, "with a name", CARD)
+    guest.remote.click(*LOCAL_PROFILE)
+    plays = guest.keep_when_still("top plays", PLAYS_FILTER)
+    guest.stage.check("the local button opens the top plays",
+                      plays.differs(menu, PLAYS_FILTER)
+                      and plays.part(UNDER_BUTTONS).light < MENU_IS_DARK, "")
+    expect_border(guest, "top plays", BORDER_LINE)
+    guest.remote.press("escape")
+    expect_menu_closed(guest, "escape closes the top plays")
+
+    for place in (PLAY, SOLO):
+        guest.remote.click(*place)
+        time.sleep(STILL_SECONDS)
+    guest.look("song select", "SelectPlay")
+    open_profile_menu(guest, "song select", SONG_SELECT_CARD)
+    expect_border(guest, "song select", SONG_SELECT_BORDER)
+    guest.remote.click(*CLOSE)
+    expect_menu_closed(guest, "close goes back to song select")
+
+
+def check_profile_menu(stage: Stage) -> None:
+    visit(stage, use_profile_menu)
+    name = read_config(stage.folder, "Username")
+    stage.check("without a name the local button opens the username option",
+                name == NEW_NAME, name)
+
+
 WALKS: dict[str, Callable[[Stage], None]] = {
     "menu": lambda stage: visit(stage, look_at_menu),
     "scores": lambda stage: visit(stage, look_at_scores, stage.replay),
     "logo": use_logo_colours,
     "options": check_options,
+    "profile": check_profile_menu,
     "input": lambda stage: visit(stage, use_mouse_and_keys),
 }
 

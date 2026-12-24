@@ -10,7 +10,7 @@ public static class GameMemberList
     public static void Embed(
         ModuleDefMD module, RenderParts parts, ClientParts client,
         OptionsParts options, ResultsParts results, DialogParts dialogs, BoardParts board, TextButtonParts texts,
-        LogoParts logo, NoticeParts notices)
+        LogoParts logo, NoticeParts notices, ProfileCardParts card)
     {
         IEnumerable<string> lines = Of(parts).Concat(Of(client)).Concat(Of(options)).Concat(Of(results))
             .Concat(Of(dialogs))
@@ -18,6 +18,7 @@ public static class GameMemberList
             .Concat(Of(texts))
             .Concat(Of(logo))
             .Concat(Of(notices))
+            .Concat(Of(card))
             .Select(member => $"{member.Key}={member.Value.MDToken.Raw:X8}");
         byte[] text = Encoding.UTF8.GetBytes(string.Join("\n", lines));
         module.Resources.Add(new EmbeddedResource(
@@ -169,6 +170,20 @@ public static class GameMemberList
             ["playSample"] = notices.PlaySample,
             ["isFullyOffline"] = notices.IsFullyOffline,
         };
+    }
+
+    private static Dictionary<string, IMDTokenProvider> Of(ProfileCardParts card)
+    {
+        Dictionary<string, IMDTokenProvider> members = new Dictionary<string, IMDTokenProvider>
+        {
+            ["openLocalProfile"] = card.OpenLocalProfile,
+            ["isInMultiplayer"] = card.IsInMultiplayer,
+        };
+        for (int index = 0; index < card.Windows.Count; index++)
+        {
+            members[$"profileWindow{index}"] = card.Windows[index];
+        }
+        return members;
     }
 
     private static Dictionary<string, IMDTokenProvider> Of(OptionsParts options)

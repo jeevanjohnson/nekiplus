@@ -87,6 +87,13 @@ namespace NekiPlus.Runtime.Rendering.Ui
             return asks;
         }
 
+        public static bool OpensProfileMenu()
+        {
+            bool opens = false;
+            Safely(() => opens = Ready().OpensProfileMenu());
+            return opens;
+        }
+
         public static void AddScoreButton(object dialog, object score)
         {
             Safely(() =>

@@ -18,6 +18,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
         private readonly RenderQueue queue;
         private readonly Badge badge;
         private readonly OptionsTab optionsTab;
+        private readonly ProfileWindows profileWindows;
         private readonly NoticeDesk desk;
         private readonly NoticeNews news;
         private readonly MusicDimmer dimmer;
@@ -43,7 +44,9 @@ namespace NekiPlus.Runtime.Rendering.Ui
             badge = new Badge(queue, OpenQueue);
             optionsTab = new OptionsTab(
                 game, queue, OpenQueue, OpenLogoColours);
-            desk = new NoticeDesk(game, OpenNotices, OpenQueue);
+            profileWindows = new ProfileWindows(game.Members);
+            desk = new NoticeDesk(
+                game, profileWindows, OpenNotices, OpenQueue);
             news = new NoticeNews(
                 game, queue, desk.List, OpenQueue, Restart);
             dimmer = new MusicDimmer(game.Members);
@@ -103,6 +106,17 @@ namespace NekiPlus.Runtime.Rendering.Ui
             {
                 DrawOver(showsBadge);
             }
+        }
+
+        public bool OpensProfileMenu()
+        {
+            if (game.IsInMultiplayer)
+            {
+                return false;
+            }
+            profileWindows.Menu = ProfileMenu.Open(
+                game, words => desk.List.Add(words));
+            return true;
         }
 
         public void OpenScore(object score)
