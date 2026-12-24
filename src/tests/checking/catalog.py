@@ -110,6 +110,7 @@ CHECKS: tuple[Check, ...] = (
           hidden=True),
     unit("launcher", "PatchedGame", "NekiLocator"),
     Check("neki-avatar-gate/patched", avatar_gate, patched=True),
+    unit("logo", "LogoPatch"),
     unit("map-place", "Places"),
     game("map-place/patched", "place-check.ps1"),
     unit("neki-window", "NekiWindowChoice"),

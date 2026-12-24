@@ -18,6 +18,8 @@ public static class NekiPatcher
         weaver.Patch("launch notice", () => LaunchNoticePatch.Apply(weaver));
         weaver.Patch("rankings", () => RankingsPatch.Apply(weaver));
         weaver.Patch("replay videos", () => RenderPatch.Apply(weaver));
+        weaver.Patch("logo", () => LogoPatch.Apply(module));
+        weaver.Patch("icon", () => IconPatch.Apply(module));
         weaver.Finish();
 
         ModuleWriterOptions options = new ModuleWriterOptions(module);

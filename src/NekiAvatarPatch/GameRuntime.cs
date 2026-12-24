@@ -10,14 +10,7 @@ public static class GameRuntime
 
     public static byte[] Bytes()
     {
-        using Stream? resource = typeof(GameRuntime).Assembly.GetManifestResourceStream(FileName);
-        if (resource == null)
-        {
-            throw new PatchException($"{FileName} is missing from the patcher.");
-        }
-        using MemoryStream copy = new MemoryStream();
-        resource.CopyTo(copy);
-        return copy.ToArray();
+        return PatcherFile.Bytes(FileName);
     }
 
     public static ModuleDefMD Load()
