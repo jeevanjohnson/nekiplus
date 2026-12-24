@@ -7,6 +7,10 @@
     <Deterministic>true</Deterministic>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Ranks\bancho-ranks.json" LogicalName="bancho-ranks.json" />
+  </ItemGroup>
+
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
     <Reference Include="System.Runtime.Serialization" />
     <Reference Include="System.Windows.Forms" />

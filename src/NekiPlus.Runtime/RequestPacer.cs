@@ -3,11 +3,14 @@ using System.Collections.Generic;
 
 namespace NekiPlus.Runtime
 {
-    // Spaces friend requests by how busy the last minute was: free when quiet, slower as the
+    // Spaces nekiplus's osu! requests by how busy the last minute was: free when quiet, slower as the
     // minute fills, and a growing pause after osu! says "too many requests". Quiet time undoes both.
     public sealed class RequestPacer
     {
         public const int Budget = 50;
+
+        // Every request of nekiplus counts for the same minute.
+        public static readonly RequestPacer Shared = new RequestPacer(() => DateTime.UtcNow);
 
         private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
         private static readonly TimeSpan BusyWait = TimeSpan.FromMilliseconds(500);

@@ -16,7 +16,7 @@ namespace NekiPlus.Runtime
 
         public static readonly FriendRanking Shared = new FriendRanking(
             StartThread,
-            new RequestPacer(() => DateTime.UtcNow),
+            RequestPacer.Shared,
             Thread.Sleep);
 
         private readonly Action<Action> runInBackground;
