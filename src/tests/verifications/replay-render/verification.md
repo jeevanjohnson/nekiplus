@@ -62,22 +62,24 @@
 ### V1
 - Run: `dotnet test src/NekiPlus.Tests --filter FullyQualifiedName~Rendering`.
 ### V2–V5
-- V14 is part of this too.
-- Run: `checks/run.sh <evidence folder> <replay.osr> [speed]`.
+- Run: `python src/tests/check.py replay-render`, or only the part in brackets.
+  V2 (`hooks`), V3 (`whole`), V4 and V5 (`clip`), V14 (`sound`). use
+  `--replay <replay.osr> --speed <speed>` for another replay.
   `speed` is the replay's DT or HT speed, 1 without them.
-- Expect: the original has `hooks=0`, the patched game many hooks and
-  `broken=0`, every other line PASS, `failures=0`.
+- Expect: `failures=0`. `hooks-control` runs `hooks` on plain neki and passes
+  only if that finds nothing patched.
 - Control: in `StepPlan.cs` set `LowestStepRate` to 60 and use a stream map
   replay. V3 fails, because hits are judged wrong at 60 steps a second.
 - Control for V14: remove the `Head` filter in `LoudnessMeter.cs`. The unit
   test for a known tone reads 0.7 LUFS too low and fails.
 ### V20
-- Run: `checks/run.sh` with a replay whose map has a spinner before the clip.
+- Run: `replay-render/clip` with a replay whose map has a spinner before the
+  clip.
   Expect: "a clip's results match the replay" passes.
 - Control: make `PlayScreen.HasBeenDrawn` always true. The same line fails,
   because the skipped spinners are judged wrong.
 ### V21
-- Run: `dotnet test` as in V1 and `checks/run.sh`. Expect: the three gamma
+- Run: `dotnet test` as in V1 and `replay-render/gamma`. Expect: the three gamma
   lines pass.
 - Control: take `WriteGammas` out of `WorkerFolder.cs`. The unit test about
   map gammas fails.
@@ -86,11 +88,12 @@
   score". Expect: "Downloading the replay...", then the render screen for that
   score. Pick another map while it downloads: nothing opens.
 ### V16
-- Run: `checks/run.sh` as above, and look at `7b switches` and `7c softening`
+- Run: `replay-render/look` and `replay-render/page-1080`, and look at `7b switches` and `7c softening`
   in the evidence folder. Expect: `7c` has both shaders and softening filter
   on, and the play is still there.
 ### V18
-- Run: `dotnet test` as in V1 and `checks/run.sh`. Expect: every line PASS,
+- Run: `dotnet test` as in V1, `replay-render/look` and
+  `replay-render/page-1080`. Expect: every line PASS,
   and `7d`, `7e` and `7f` in the evidence folder show other players, the
   same by pp, and a line that says local scores are shown.
 - Control: take the `ScoreboardFill` hook out of `RenderPatch.cs`. "a video
@@ -107,7 +110,7 @@
 - Control: take the `WaitForPp` calls out of `ExportSession.cs`. Both show 0
   for the first seconds.
 ### V7
-- Run: `checks/run.sh` as above; it ends with `checks/preview_check.py`.
+- Run: `replay-render/preview`.
 - Expect: every line PASS, `failures=0`.
 - Use a replay with slider breaks, or that line fails.
 - Control: make `StaysInPlay` in `RenderMode.cs` always false. The preview
@@ -115,9 +118,10 @@
 - Control: a build without the splash and window-to-front skips shows a
   window named "neki" and takes the focus, and both lines fail.
 ### V8–V11, V15
-- Run: `checks/run.sh` as above. It ends with `checks/screen_check.py`, which
-  uses the real render screen and queue without showing a window.
-- Expect: every line PASS, `all failures=0`. V8 also needs the first render
+- Run: `strip` (V9), `restart` (V8 and V10), `preview` (V11), `page-1080` and
+  `page-720` (V15), `queue` and `answers` of `replay-render`. They
+  use the real render screen and queue without showing a window.
+- Expect: every line PASS, `failures=0`. V8 also needs the first render
   (made with mods off) to match the replay, and the four `mods` pictures in
   the evidence folder to differ only in the mod icons.
 - V10: the line `killed at` must say the unfinished file was there.
@@ -132,8 +136,8 @@
 - Control for V11: swap the two codes in `MistakeFinder.cs`. The miss count
   no longer matches the replay.
 ### V12
-- Look at the pictures of `screen_check.py` (`1080`, `720` and `queue` in the
-  evidence folder): nothing overlaps or is cut off. The ones at the end of
+- Look at the pictures in the evidence of `page-1080`, `page-720` and
+  `queue`: nothing overlaps or is cut off. The ones at the end of
   `queue` have no backdrop, because only the side panel is drawn.
 - In the game, open a local score's results screen. Expect: "Render video" at
   the bottom right; a click opens the render screen for that score.

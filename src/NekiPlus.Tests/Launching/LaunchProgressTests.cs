@@ -73,7 +73,7 @@ public sealed class LaunchProgressTests
     public void PrepareReportsTheStepsItRuns()
     {
         using FakeInstall install = new FakeInstall();
-        PatchedGame game = new PatchedGame(install.GameFolder);
+        PatchedGame game = install.GameWithQuickPatch();
 
         game.Prepare(install.OriginalExe, progress);
         Assert.Equal(LaunchStep.PatchingNeki, progress.Read().Step);

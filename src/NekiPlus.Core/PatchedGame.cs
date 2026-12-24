@@ -12,10 +12,17 @@ public sealed class PatchedGame
     private const string StampName = "patched-from.txt";
 
     private readonly string gameFolder;
+    private readonly Action<string, string> patch;
 
     public PatchedGame(string gameFolder)
+        : this(gameFolder, NekiPatcher.Patch)
+    {
+    }
+
+    public PatchedGame(string gameFolder, Action<string, string> patch)
     {
         this.gameFolder = gameFolder;
+        this.patch = patch;
     }
 
     public string ExePath => Path.Combine(gameFolder, ExeName);
@@ -89,7 +96,7 @@ public sealed class PatchedGame
     private void Patch(string originalExe, string wantedStamp)
     {
         string fresh = ExePath + ".new";
-        NekiPatcher.Patch(originalExe, fresh);
+        patch(originalExe, fresh);
         File.Move(fresh, ExePath, overwrite: true);
         File.WriteAllText(StampPath, wantedStamp);
     }

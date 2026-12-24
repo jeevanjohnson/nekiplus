@@ -9,16 +9,17 @@ import subprocess
 import sys
 import threading
 import time
+from collections.abc import Callable
 from ctypes import wintypes
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent))
-from render_check import HEIGHT, WIDTH, hits_in, make_folder
-from screen_check import map_of
+from render_check import hits_in
+from checking.stage import HEIGHT, WIDTH, Stage, map_of, run_part
 
 HEADER = 64
 SHARE_BYTES = HEADER + 1920 * 1200 * 4
 SEEK_MS = 40_000
+PATIENCE_SECONDS = 15
 
 
 class Preview:
@@ -79,6 +80,11 @@ class Preview:
         self.process.stdin.write(line + "\n")
         self.process.stdin.flush()
 
+    def wait(self, is_done: Callable[[], bool], seconds: float = PATIENCE_SECONDS) -> None:
+        end = time.time() + seconds
+        while not is_done() and time.time() < end:
+            time.sleep(0.05)
+
     @property
     def number(self) -> int:
         return struct.unpack_from("<i", self.share, 0)[0]
@@ -108,75 +114,75 @@ def song_length(map_file: Path, ffmpeg: str) -> int:
     return int(float(said) * 1000)
 
 
-def main() -> int:
-    neki, osu, work, replay = sys.argv[1:5]
-    folder = Path(work)
-    make_folder(Path(neki), osu, folder)
-    failures = 0
-
-    def check(name: str, passed: bool, detail: object) -> None:
-        nonlocal failures
-        failures += not passed
-        print("PASS" if passed else "FAIL", name, detail)
-
+def check_preview(stage: Stage) -> None:
     # A job without OutputLevel keeps the speakers silent.
-    preview = Preview(folder, Path(replay), VolumeUniversal=100, VolumeInactive=100,
+    preview = Preview(stage.folder, stage.replay, VolumeUniversal=100, VolumeInactive=100,
                       DimLevel=100, ShowInterface=1, FrameSync="Custom", CustomFrameLimit=240)
     try:
-        preview.send("pause")
-        end = time.time() + 60
-        while (preview.number == 0 or abs(preview.song_ms - SEEK_MS) > 100) and time.time() < end:
-            time.sleep(0.05)
-        check("a paused preview waits at the wanted time", abs(preview.song_ms - SEEK_MS) <= 100, preview.song_ms)
-        found = len(preview.mistakes.get("misses", []))
-        header = int(hits_in(Path(replay)).split()[-1])
-        check("the preview finds every miss of the replay", found == header, f"{found}, the replay says {header}")
-        breaks = preview.mistakes.get("sliderbreaks", [])
-        check("slider breaks are told apart from misses", len(breaks) > 0
-              and not set(breaks) & set(preview.mistakes["misses"]), f"{len(breaks)} slider breaks")
-        time.sleep(2)
-        whole, hud = (0.0, 0.0, 1.0, 1.0), (0.75, 0.0, 1.0, 0.1)
-        dark, with_hud = preview.light(*whole), preview.light(*hud)
-        preview.send("set ShowInterface 0")
-        time.sleep(2)
-        without_hud = preview.light(*hud)
-        check("HUD goes away live", without_hud < with_hud / 2, f"{with_hud:.1f} -> {without_hud:.1f}")
-        preview.send("set DimLevel 0")
-        time.sleep(2)
-        bright = preview.light(*whole)
-        check("dim changes live", bright > dark + 10, f"{dark:.1f} -> {bright:.1f}")
-        before = preview.number
-        preview.send("play")
-        time.sleep(2)
-        check("the preview still plays", preview.number > before + 30 and preview.song_ms > SEEK_MS + 1000,
-              f"{preview.number - before} pictures, at {preview.song_ms}")
-        loud = preview.sound[0]
-        check("a running preview tells its loudness", -60 < loud < 0, f"{loud:.1f} LUFS")
-        for volume in ("VolumeMusic", "VolumeHitSound", "VolumeEffect"):
-            preview.send(f"set {volume} 10")
-        time.sleep(3)
-        quiet = preview.sound[0]
-        check("the volumes change live and are measured anew", quiet < loud - 10,
-              f"{loud:.1f} -> {quiet:.1f} LUFS")
-        length = song_length(map_of(Path(replay), Path(osu)), sys.argv[5])
-        preview.send("seek 99999999")
-        end = time.time() + 90
-        while abs(preview.song_ms - length) > 400 and time.time() < end:
-            time.sleep(0.05)
-        check("the preview plays to the end of the song", abs(preview.song_ms - length) <= 400,
-              f"{preview.song_ms} of {length}")
-        time.sleep(4)
-        preview.send(f"seek {SEEK_MS}")
-        time.sleep(3)
-        check("it can go back from there", 0 < preview.song_ms - SEEK_MS < 5000, preview.song_ms)
-        check("no window was ever visible", not preview.windows, sorted(preview.windows))
-        check("the keyboard focus was never taken", not preview.took_focus, "")
+        check_paused(stage, preview)
+        check_live_changes(stage, preview)
+        check_end_of_song(stage, preview)
+        stage.check("no window was ever visible", not preview.windows, sorted(preview.windows))
+        stage.check("the keyboard focus was never taken", not preview.took_focus, "")
     finally:
         preview.process.kill()
         preview.process.wait()
-    print(f"failures={failures}")
-    return failures
+
+
+def check_paused(stage: Stage, preview: Preview) -> None:
+    preview.send("pause")
+    preview.wait(lambda: preview.number > 0 and abs(preview.song_ms - SEEK_MS) <= 100, 60)
+    stage.check("a paused preview waits at the wanted time",
+                abs(preview.song_ms - SEEK_MS) <= 100, preview.song_ms)
+    preview.wait(lambda: "misses" in preview.mistakes)
+    found = len(preview.mistakes.get("misses", []))
+    header = int(hits_in(stage.replay).split()[-1])
+    stage.check("the preview finds every miss of the replay", found == header,
+                f"{found}, the replay says {header}")
+    breaks = preview.mistakes.get("sliderbreaks", [])
+    stage.check("slider breaks are told apart from misses", len(breaks) > 0
+                and not set(breaks) & set(preview.mistakes["misses"]), f"{len(breaks)} slider breaks")
+
+
+def check_live_changes(stage: Stage, preview: Preview) -> None:
+    time.sleep(2)
+    whole, hud = (0.0, 0.0, 1.0, 1.0), (0.75, 0.0, 1.0, 0.1)
+    dark, with_hud = preview.light(*whole), preview.light(*hud)
+    preview.send("set ShowInterface 0")
+    preview.wait(lambda: preview.light(*hud) < with_hud / 2)
+    without_hud = preview.light(*hud)
+    stage.check("HUD goes away live", without_hud < with_hud / 2, f"{with_hud:.1f} -> {without_hud:.1f}")
+    preview.send("set DimLevel 0")
+    preview.wait(lambda: preview.light(*whole) > dark + 10)
+    bright = preview.light(*whole)
+    stage.check("dim changes live", bright > dark + 10, f"{dark:.1f} -> {bright:.1f}")
+
+    before = preview.number
+    preview.send("play")
+    time.sleep(2)
+    stage.check("the preview still plays", preview.number > before + 30 and preview.song_ms > SEEK_MS + 1000,
+                f"{preview.number - before} pictures, at {preview.song_ms}")
+    loud = preview.sound[0]
+    stage.check("a running preview tells its loudness", -60 < loud < 0, f"{loud:.1f} LUFS")
+    for volume in ("VolumeMusic", "VolumeHitSound", "VolumeEffect"):
+        preview.send(f"set {volume} 10")
+    preview.wait(lambda: preview.sound[0] < loud - 10)
+    quiet = preview.sound[0]
+    stage.check("the volumes change live and are measured anew", quiet < loud - 10,
+                f"{loud:.1f} -> {quiet:.1f} LUFS")
+
+
+def check_end_of_song(stage: Stage, preview: Preview) -> None:
+    length = song_length(map_of(stage.replay, stage.osu), stage.ffmpeg)
+    preview.send("seek 99999999")
+    preview.wait(lambda: abs(preview.song_ms - length) <= 400, 90)
+    stage.check("the preview plays to the end of the song", abs(preview.song_ms - length) <= 400,
+                f"{preview.song_ms} of {length}")
+    time.sleep(4)
+    preview.send(f"seek {SEEK_MS}")
+    preview.wait(lambda: 0 < preview.song_ms - SEEK_MS < 5000)
+    stage.check("it can go back from there", 0 < preview.song_ms - SEEK_MS < 5000, preview.song_ms)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run_part({"preview": check_preview}))

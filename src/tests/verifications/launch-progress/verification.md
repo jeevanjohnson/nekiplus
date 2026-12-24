@@ -7,7 +7,7 @@ for "neki launcher", the main menu for "straight to game".
 - Needs the .NET 8 SDK, PowerShell 7 and a real neki install.
 - Close every running neki first. neki allows one copy at a time.
 - The check works in its own folder and starts neki with `FullyOffline = true`.
-  neki's window shows for a few seconds.
+  it all happens on a hidden desktop, with neki's volume at 0.
 
 ## Claims
 - **P1**: A first launch shows "copying files", "patching neki" and "opening
@@ -27,8 +27,8 @@ for "neki launcher", the main menu for "straight to game".
 ## Checks
 - Math and saved time: `dotnet test src/NekiPlus.Tests -c Release
   --filter "FullyQualifiedName~Launching"`. Expect 13 passed.
-- P1 to P6: `pwsh checks/run.ps1 <empty folder>`. Expect every line to start
+- P1 to P6: `python src/tests/check.py launch-progress/launch`. Expect every line to start
   with PASS and `failures=0`. P4 to P6 use a small stand-in for neki, because
   the real one cannot be made slow or broken on demand.
-- P7: open the `.png` files the check leaves in the folder.
+- P7: open the `.png` files the check leaves in the evidence folder.
 - Control: in `GameOpening.IsReached` return `true` at once. P3, P4 and P5 fail.

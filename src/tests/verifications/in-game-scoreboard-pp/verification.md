@@ -25,7 +25,7 @@
 ### S1–S3
 - Run: `dotnet test src/NekiPlus.Tests --filter FullyQualifiedName~InGameScoreboard`.
 ### S4
-- Run: `checks/run.sh <evidence folder>`.
+- Run: `python src/tests/check.py in-game-scoreboard-pp/patched`.
 - Expect: every line PASS, `failures=0`.
 ### S5
 - Run: publish the launcher, launch, turn the setting off in options >

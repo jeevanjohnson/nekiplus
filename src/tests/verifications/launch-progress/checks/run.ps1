@@ -115,6 +115,17 @@ function Watch-Launch($launcher, [string]$name, [int]$seconds, [scriptblock]$unt
     }
 }
 
+# The launcher copies neki's settings along, so a silent neki needs a silent original.
+function Copy-SilentNeki([string]$exe) {
+    $copy = Join-Path $Folder 'original'
+    Copy-Item (Split-Path $exe) $copy -Recurse
+    foreach ($config in Get-ChildItem "$copy\data\config\neki.*.cfg") {
+        $kept = Get-Content $config | Where-Object { $_ -notmatch '^VolumeUniversal\s*=' }
+        Set-Content $config (@($kept) + 'VolumeUniversal = 0')
+    }
+    Join-Path $copy (Split-Path $exe -Leaf)
+}
+
 function Test-RealLaunch([string]$name, [string]$claim, [string]$wantedSteps, [string]$goal) {
     $launcher = Open-Launcher
     Start-Launch $launcher
@@ -134,6 +145,7 @@ function Test-RealLaunch([string]$name, [string]$claim, [string]$wantedSteps, [s
 if (Get-Process neki -ErrorAction SilentlyContinue) { throw 'Close neki first.' }
 if (Test-Path "$Folder\*") { throw 'The folder must be empty.' }
 
+$neki = Copy-SilentNeki $neki
 dotnet build "$repo\src\NekiPlus" -c Release -o $Folder | Select-Object -Last 4
 @{ NekiExePath = $neki } | ConvertTo-Json | Set-Content "$Folder\settings.json"
 New-Item -ItemType Directory $game | Out-Null

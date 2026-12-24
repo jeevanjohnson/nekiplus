@@ -6,6 +6,7 @@ __pycache__/
 
 .claude/
 src/tests/verifications/*/runs/
+src/tests/runs/
 
 /game/
 /*.exe

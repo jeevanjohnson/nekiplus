@@ -65,4 +65,14 @@ foreach ($type in $assembly.GetTypes()) {
         }
     }
 }
-"hooks=$($rendering.Count) ready=$ready broken=$broken"
+
+function Write-Result([string]$name, [bool]$passed, [string]$detail) {
+    $mark = if ($passed) { 'PASS' } else { 'FAIL'; $script:failures++ }
+    "$mark $name $detail"
+}
+
+$failures = 0
+Write-Result 'neki calls the render code' ($rendering.Count -gt 0) "hooks=$($rendering.Count)"
+Write-Result 'every method that calls it jit-compiles' ($ready -gt 0 -and $broken -eq 0) "ready=$ready broken=$broken"
+"failures=$failures"
+exit $failures

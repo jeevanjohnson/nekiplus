@@ -26,6 +26,7 @@ public static class GameMemberList
         Dictionary<string, IMDTokenProvider> members = new Dictionary<string, IMDTokenProvider>
         {
             ["baseFramebuffer"] = parts.BaseFramebuffer,
+            ["gameWindow"] = parts.GameWindow,
             ["mode"] = parts.Mode,
             ["screen"] = parts.Screen,
             ["player"] = parts.Player,

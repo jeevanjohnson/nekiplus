@@ -26,10 +26,10 @@
 - Control: change one expected mode name in `ScorePagesTests`; that case fails.
   for C2, make the catch in `PageLink.Open` rethrow; its message test fails.
 ### C3
-- Run: `src/tests/verifications/score-links/checks/run.sh <evidence folder>`.
-- Expect: every line of `patched.txt` is PASS, `failures=0`.
-- Control: `control-original.txt`, the same check on neki without the patch, has
-  failures.
+- Run: `python src/tests/check.py score-links`.
+- Expect: `failures=0`.
+- Control: `score-links/control` runs the same check on neki without the patch
+  and passes only if that finds failures.
 - Break attempts: no score id, no user id, negative ids, no user at all, and a
   renumbered pp board copy. all are in the script.
 ### C4, C5

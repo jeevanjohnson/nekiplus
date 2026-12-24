@@ -15,6 +15,7 @@ public static class RenderPatch
         FollowTheClockWithTheSong(parts, hooks);
         CatchSounds(parts, hooks);
         KeepToItself(parts, hooks);
+        ObeyTheRemote(parts, hooks);
         CatchFrames(weaver, parts, hooks);
         ClientParts client = ClientParts.Find(module, parts);
         OptionsParts options = OptionsParts.Find(module, client.Colour);
@@ -77,11 +78,11 @@ public static class RenderPatch
 
     private static void KeepToItself(RenderParts parts, RenderHooks hooks)
     {
-        hooks.Skip(parts.IpcStart, Instruction.Create(OpCodes.Ldc_I4_1));
+        hooks.When("get_RunsBesidePlayer", parts.IpcStart, Instruction.Create(OpCodes.Ldc_I4_1));
+        hooks.When("get_RunsBesidePlayer", parts.FindsTwin, Instruction.Create(OpCodes.Ldc_I4_0));
         hooks.Skip(parts.LauncherWanted, Instruction.Create(OpCodes.Ldc_I4_0));
         hooks.Skip(parts.Splash);
         hooks.Skip(parts.ComesForward);
-        hooks.Skip(parts.FindsTwin, Instruction.Create(OpCodes.Ldc_I4_0));
         hooks.HideWindow(parts.Window);
         hooks.PassResultThrough(parts.MouseReader, "get_Position", "RenderMode", "MousePosition");
         IEnumerable<MethodDef> notices = parts.ReplayOverlayDraws
@@ -96,6 +97,13 @@ public static class RenderPatch
         hooks.When("get_HidesScoreboard", parts.ScoreboardBuild);
         hooks.When("get_HidesKeys", parts.KeysDraw);
         hooks.When("get_StaysInPlay", parts.EndsPlay);
+    }
+
+    private static void ObeyTheRemote(RenderParts parts, RenderHooks hooks)
+    {
+        const string remote = "Remote.RemoteMode";
+        hooks.PassReturnThrough(parts.FrontCheck, remote, "IsActive");
+        hooks.PassResultThrough(parts.MouseReader, "get_Position", remote, "MousePosition");
     }
 
     private static void CatchFrames(Weaver weaver, RenderParts parts, RenderHooks hooks)

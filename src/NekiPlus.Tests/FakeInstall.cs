@@ -20,6 +20,17 @@ public sealed class FakeInstall : IDisposable
     public string GameFolder { get; }
     public string OriginalExe => Path.Combine(InstallFolder, "neki.exe");
 
+    // Patching the real neki takes seconds. This is for tests about when a patch happens.
+    public PatchedGame GameWithQuickPatch()
+    {
+        return new PatchedGame(GameFolder, QuickPatch);
+    }
+
+    private static void QuickPatch(string original, string patched)
+    {
+        File.WriteAllText(patched, "patched");
+    }
+
     private static string RealNekiExe()
     {
         string path = Environment.GetEnvironmentVariable("ORIGINAL_EXE")

@@ -41,7 +41,7 @@
 - Expect: all pass.
 - Control: make `FriendBoard.BestOf` keep the first score; the board test fails.
 ### C6
-- Run: `checks/run.sh <evidence folder>`
+- Run: `python src/tests/check.py friend-ranking/patched`
 - Expect: every line PASS, `failures=0`.
 - Control: the "unnamed answer gives no line" line shows neki drops an answer
   without the injected username.

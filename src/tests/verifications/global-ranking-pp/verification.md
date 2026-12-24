@@ -37,7 +37,7 @@
 - Run: `dotnet test src/NekiPlus.Tests --filter "FullyQualifiedName~PpOrder|FullyQualifiedName~RankingMenu|FullyQualifiedName~PersonalBest"`.
 - P8 on real scores: the "pp personal best" lines of the P4 run.
 ### P4
-- Run: `checks/run.sh <evidence folder>`. It patches a copy, adds the runtime and
+- Run: `python src/tests/check.py global-ranking-pp/patched`. It patches a copy, adds the runtime and
   runs `checks/patched-check.ps1`.
 - Expect: every line PASS, `failures=0`.
 ### P9

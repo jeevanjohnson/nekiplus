@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using NekiPlus.Runtime.Rendering.Audio;
 using NekiPlus.Runtime.Rendering.Jobs;
+using NekiPlus.Runtime.Rendering.Remote;
 
 namespace NekiPlus.Runtime.Rendering
 {
@@ -16,6 +17,9 @@ namespace NekiPlus.Runtime.Rendering
             IsOn ? WorkerJob.Read(JobPath!) : null;
 
         public static bool IsOn => !string.IsNullOrEmpty(JobPath);
+
+        // neki allows only one copy of itself. These run next to the player's.
+        public static bool RunsBesidePlayer => IsOn || RemoteMode.IsOn;
 
         public static bool IsExport { get; } =
             Job?.Kind == JobKind.Export;
@@ -41,6 +45,10 @@ namespace NekiPlus.Runtime.Rendering
         public static int AudioDevice(int wanted)
         {
             const int noSound = 0;
+            if (RemoteMode.IsOn)
+            {
+                Bass.SetOutput(noSound);
+            }
             if (Job?.Kind == JobKind.Preview)
             {
                 Bass.SetOutput(Job.OutputLevel);

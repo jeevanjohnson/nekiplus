@@ -27,7 +27,7 @@ public sealed class PatchedGameTests
     public void PrepareWritesTheRuntimeLibraryNextToThePatchedExe()
     {
         using FakeInstall install = new FakeInstall();
-        PatchedGame game = new PatchedGame(install.GameFolder);
+        PatchedGame game = install.GameWithQuickPatch();
         game.Prepare(install.OriginalExe);
         File.WriteAllText(game.RuntimePath, "stale");
 
@@ -40,7 +40,7 @@ public sealed class PatchedGameTests
     public void SecondPrepareChangesNothing()
     {
         using FakeInstall install = new FakeInstall();
-        PatchedGame game = new PatchedGame(install.GameFolder);
+        PatchedGame game = install.GameWithQuickPatch();
         game.Prepare(install.OriginalExe);
         DateTime firstWrite = File.GetLastWriteTimeUtc(game.ExePath);
 
@@ -55,7 +55,7 @@ public sealed class PatchedGameTests
     public void PrepareKeepsGameProgressButRepatchesWhenNekiChanges()
     {
         using FakeInstall install = new FakeInstall();
-        PatchedGame game = new PatchedGame(install.GameFolder);
+        PatchedGame game = install.GameWithQuickPatch();
         game.Prepare(install.OriginalExe);
         WriteGameFile(install, "played", "data", "profiles", "profile.txt");
         WriteGameFile(install, "ini=played", "neki.ini");
@@ -73,7 +73,7 @@ public sealed class PatchedGameTests
     public void PrepareRepatchesWhenPatchedExeIsMissing()
     {
         using FakeInstall install = new FakeInstall();
-        PatchedGame game = new PatchedGame(install.GameFolder);
+        PatchedGame game = install.GameWithQuickPatch();
         game.Prepare(install.OriginalExe);
         File.Delete(game.ExePath);
 

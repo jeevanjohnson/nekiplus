@@ -8,9 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-SECRETS = {"Username", "Password", "DiscordBotToken", "OsuApiClientId",
-           "OsuApiClientSecret", "CredentialEndpoint"}
-WIDTH, HEIGHT, RATE = 1280, 720, 60
+from checking.stage import HEIGHT, RATE, WIDTH, Part, Stage, map_hash, run_part, set_config
+
 CLIP_START_MS, CLIP_END_MS = 20_000, 25_000
 RESULTS_SECONDS = 8
 GAMMA_KEY, GAMMA_FILE = "GameplayGammaByAR", "neki.gamma.json"
@@ -46,33 +45,6 @@ def said_hits(text: str) -> str | None:
     return score[1].strip() if score else None
 
 
-def make_folder(neki: Path, osu: str, folder: Path) -> None:
-    for name in ("databases", "native", "config"):
-        shutil.copytree(neki / "data" / name, folder / "data" / name)
-    (folder / "data" / "replays").mkdir()
-    (folder / "data" / "replays.moved").write_text("done\r\n")
-    (folder / "neki.ini").write_text(
-        f"OsuFolder = {osu}\nFullyOffline = true\nSkipLauncher = true\n", "utf-8-sig")
-    wanted = {"Width": WIDTH, "Height": HEIGHT, "FrameSync": "Unlimited", "Fullscreen": 0,
-              "Letterboxing": 0, "LowLatencyAudio": 0, "VolumeUniversal": 100, "VolumeInactive": 100,
-              "VolumeMusic": 80, "VolumeHitSound": 80, "VolumeEffect": 80, "Offset": 0, "DiscordRichPresence": 0,
-              "DiscordBotEnabled": 0, "OsuApiEnabled": 0, "CheckBeatmapUpdates": 0}
-    for config in (folder / "data" / "config").glob("*.cfg"):
-        lines = config.read_text("utf-8-sig").splitlines()
-        kept = [line for line in lines
-                if line.split("=")[0].strip() not in SECRETS | wanted.keys()]
-        if config.name != "neki.cfg":
-            kept += [f"{key} = {value}" for key, value in wanted.items()]
-        config.write_text("\n".join(kept) + "\n", "utf-8")
-
-
-def set_config(folder: Path, key: str, value: int | str) -> None:
-    for config in (folder / "data" / "config").glob("neki.*.cfg"):
-        lines = [line for line in config.read_text("utf-8").splitlines()
-                 if line.split("=")[0].strip() != key]
-        config.write_text("\n".join([*lines, f"{key} = {value}"]) + "\n", "utf-8")
-
-
 def use_gamma_by_ar(folder: Path, _: Path, gamma: float) -> None:
     set_config(folder, GAMMA_KEY, f"-20.0-20.0={gamma}")
 
@@ -80,8 +52,7 @@ def use_gamma_by_ar(folder: Path, _: Path, gamma: float) -> None:
 def use_gamma_of_map(folder: Path, replay: Path, gamma: float) -> None:
     """neki keeps one gamma per map and AR, so this one is set for every AR."""
     set_config(folder, GAMMA_KEY, "")
-    data = replay.read_bytes()
-    beatmap = data[7:7 + data[6]].decode("ascii")
+    beatmap = map_hash(replay)
     gammas = {f"{beatmap}@{step / 100:.2f}": gamma for step in range(-1000, 1501)}
     (folder / "data" / "config" / GAMMA_FILE).write_text(json.dumps(gammas))
 
@@ -147,96 +118,101 @@ def board_light(ffmpeg: str, video: Path) -> float:
     return sum(pixels) / len(pixels)
 
 
-def main() -> int:
-    neki, osu, work, replay, ffmpeg = sys.argv[1:6]
-    speed = float(sys.argv[6])
-    folder = Path(work)
-    make_folder(Path(neki), osu, folder)
-    failures = 0
+def render_clip(stage: Stage, **changes: object) -> tuple[Path, str]:
+    clip = stage.folder / "clip.mp4"
+    said = render(stage.folder, stage.replay, stage.ffmpeg, clip,
+                  StartMs=CLIP_START_MS, EndMs=CLIP_END_MS, **changes)
+    return clip, said
 
-    def check(name: str, passed: bool, detail: object) -> None:
-        nonlocal failures
-        failures += not passed
-        print("PASS" if passed else "FAIL", name, detail)
 
-    whole = folder / "whole.mp4"
-    said = render(folder, Path(replay), ffmpeg, whole, ShowMods=False)
-    expected = hits_in(Path(replay))
-    check("R-C1 combo and hits match the replay", said_hits(said) == expected,
-          f"got {said_hits(said)!r}, want {expected!r}")
-    pictures, sound, light, loudest = facts_of(ffmpeg, whole)
-    check("whole map has a picture", light > 18, f"brightest average {light}")
-    check("whole map has sound", loudest > -30, f"{loudest} dB")
-    check("sound is as long as the picture", abs(sound - pictures / RATE) < 0.1,
-          f"{sound:.2f} s and {pictures / RATE:.2f} s")
+def clip_light(stage: Stage) -> float:
+    clip, _ = render_clip(stage)
+    return facts_of(stage.ffmpeg, clip)[2]
 
-    clip = folder / "clip.mp4"
-    said = render(folder, Path(replay), ffmpeg, clip, StartMs=CLIP_START_MS, EndMs=CLIP_END_MS,
-                  Subframes=8, ShowResults=True)
-    check("a clip's results match the replay", said_hits(said) == expected,
-          f"got {said_hits(said)!r}, want {expected!r}")
-    pictures, sound, _, _ = facts_of(ffmpeg, clip)
-    want = CLIP_SECONDS / speed + RESULTS_SECONDS
-    check("a clip is as long as chosen plus the results", abs(pictures / RATE - want) < 0.1,
-          f"{pictures / RATE:.2f} s, want {want:.2f} s")
 
+def check_hits(stage: Stage, name: str, said: str) -> None:
+    expected = hits_in(stage.replay)
+    stage.check(name, said_hits(said) == expected, f"got {said_hits(said)!r}, want {expected!r}")
+
+
+def check_whole(stage: Stage) -> None:
+    whole = stage.folder / "whole.mp4"
+    said = render(stage.folder, stage.replay, stage.ffmpeg, whole, ShowMods=False)
+    check_hits(stage, "R-C1 combo and hits match the replay", said)
+    pictures, sound, light, loudest = facts_of(stage.ffmpeg, whole)
+    stage.check("whole map has a picture", light > 18, f"brightest average {light}")
+    stage.check("whole map has sound", loudest > -30, f"{loudest} dB")
+    stage.check("sound is as long as the picture", abs(sound - pictures / RATE) < 0.1,
+                f"{sound:.2f} s and {pictures / RATE:.2f} s")
+
+
+def check_clip(stage: Stage) -> None:
+    clip, said = render_clip(stage, Subframes=8, ShowResults=True)
+    check_hits(stage, "a clip's results match the replay", said)
+    pictures = facts_of(stage.ffmpeg, clip)[0]
+    want = CLIP_SECONDS / stage.speed + RESULTS_SECONDS
+    stage.check("a clip is as long as chosen plus the results", abs(pictures / RATE - want) < 0.1,
+                f"{pictures / RATE:.2f} s, want {want:.2f} s")
+    broken = render(stage.folder, stage.replay, str(stage.folder / "no-ffmpeg.exe"),
+                    stage.folder / "broken.mp4")
+    stage.check("a missing ffmpeg is reported", "failed" in broken, "")
+
+
+def check_look(stage: Stage) -> None:
     board = [{"Line": f"{place}|player {place}|{9_000_000 // place}|100|0|1|200|0|0|0|1|0|{place}|{place}"
               "|1700000000|1", "Pp": 100.0 / place} for place in range(1, 8)]
-    set_config(folder, "RankType", "Top")
+    set_config(stage.folder, "RankType", "Top")
     boards = {}
     for rows in ([], board):
-        render(folder, Path(replay), ffmpeg, clip, StartMs=CLIP_START_MS, EndMs=CLIP_END_MS,
-               ShowScoreboard=True, BoardRows=rows)
-        boards[len(rows)] = board_light(ffmpeg, clip)
-    check("a video has the online scores on its scoreboard", boards[7] > boards[0] + 1,
-          f"light where rows 3 to 6 are: {boards[0]:.2f} -> {boards[7]:.2f}")
+        clip, _ = render_clip(stage, ShowScoreboard=True, BoardRows=rows)
+        boards[len(rows)] = board_light(stage.ffmpeg, clip)
+    stage.check("a video has the online scores on its scoreboard", boards[7] > boards[0] + 1,
+                f"light where rows 3 to 6 are: {boards[0]:.2f} -> {boards[7]:.2f}")
 
     lights = {}
     for on in (0, 1):
         for key in SWITCHES:
-            set_config(folder, key, on)
-        render(folder, Path(replay), ffmpeg, clip, StartMs=CLIP_START_MS, EndMs=CLIP_END_MS)
-        lights[on] = facts_of(ffmpeg, clip)[2]
-    check("neki's look switches change the picture but keep it whole",
-          0.05 < abs(lights[1] - lights[0]) < 10, f"brightest average {lights[0]} -> {lights[1]}")
+            set_config(stage.folder, key, on)
+        lights[on] = clip_light(stage)
+    stage.check("neki's look switches change the picture but keep it whole",
+                0.05 < abs(lights[1] - lights[0]) < 10, f"brightest average {lights[0]} -> {lights[1]}")
 
+
+def check_gamma(stage: Stage) -> None:
     for name, use in (("by AR", use_gamma_by_ar), ("of one map", use_gamma_of_map)):
         shades = {}
         for gamma in (1.0, 2.0):
-            use(folder, Path(replay), gamma)
-            render(folder, Path(replay), ffmpeg, clip, StartMs=CLIP_START_MS, EndMs=CLIP_END_MS)
-            shades[gamma] = facts_of(ffmpeg, clip)[2]
-        check(f"neki draws the gamma {name} into a video", shades[2.0] > shades[1.0] + 5,
-              f"brightest average {shades[1.0]} -> {shades[2.0]}")
-    forget_gamma(folder)
-    render(folder, Path(replay), ffmpeg, clip, StartMs=CLIP_START_MS, EndMs=CLIP_END_MS)
-    light = facts_of(ffmpeg, clip)[2]
-    check("a video without the gamma is as dark as before", abs(light - shades[1.0]) < 1,
-          f"brightest average {light}")
+            use(stage.folder, stage.replay, gamma)
+            shades[gamma] = clip_light(stage)
+        stage.check(f"neki draws the gamma {name} into a video", shades[2.0] > shades[1.0] + 5,
+                    f"brightest average {shades[1.0]} -> {shades[2.0]}")
+    forget_gamma(stage.folder)
+    light = clip_light(stage)
+    stage.check("a video without the gamma is as dark as before", abs(light - shades[1.0]) < 1,
+                f"brightest average {light}")
 
+
+def check_sound(stage: Stage) -> None:
     levels = {}
     for master in (100, 50):
-        set_config(folder, "VolumeUniversal", master)
-        said = render(folder, Path(replay), ffmpeg, clip, StartMs=CLIP_START_MS, EndMs=CLIP_END_MS)
+        set_config(stage.folder, "VolumeUniversal", master)
+        clip, said = render_clip(stage)
         levels[master] = said_sound(said)
-        heard = heard_sound(ffmpeg, clip)
-        check(f"the loudness shown at master {master} is what ffmpeg measures",
-              levels[master][1] > 0 or abs(levels[master][0] - heard) < 0.6,
-              f"{levels[master][0]:.1f} LUFS, ffmpeg says {heard:.1f}")
+        heard = heard_sound(stage.ffmpeg, clip)
+        stage.check(f"the loudness shown at master {master} is what ffmpeg measures",
+                    levels[master][1] > 0 or abs(levels[master][0] - heard) < 0.6,
+                    f"{levels[master][0]:.1f} LUFS, ffmpeg says {heard:.1f}")
     drop = levels[100][0] - levels[50][0]
-    check("half the master volume is 6 dB less", abs(drop - 6.02) < 0.5, f"{drop:.2f} dB")
-    set_config(folder, "VolumeUniversal", 100)
-    set_config(folder, "VolumeHitSound", 0)
-    said = render(folder, Path(replay), ffmpeg, clip, StartMs=CLIP_START_MS, EndMs=CLIP_END_MS)
-    check("hits have their own volume", said_sound(said)[0] < levels[100][0] - 0.2,
-          f"{said_sound(said)[0]:.1f} LUFS without hits")
+    stage.check("half the master volume is 6 dB less", abs(drop - 6.02) < 0.5, f"{drop:.2f} dB")
+    set_config(stage.folder, "VolumeUniversal", 100)
+    set_config(stage.folder, "VolumeHitSound", 0)
+    _, said = render_clip(stage)
+    stage.check("hits have their own volume", said_sound(said)[0] < levels[100][0] - 0.2,
+                f"{said_sound(said)[0]:.1f} LUFS without hits")
 
-    broken = folder / "broken.mp4"
-    said = render(folder, Path(replay), str(folder / "no-ffmpeg.exe"), broken)
-    check("a missing ffmpeg is reported", "failed" in said, "")
-    print(f"failures={failures}")
-    return failures
 
+PARTS: dict[str, Part] = {"whole": check_whole, "clip": check_clip, "look": check_look,
+                          "gamma": check_gamma, "sound": check_sound}
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run_part(PARTS))

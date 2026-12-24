@@ -30,20 +30,19 @@
 - run: `dotnet test src/NekiPlus.Tests --filter FullyQualifiedName~Friend`.
 - control: in `FriendPanel.Restore` insert at 0. the undo test fails.
 ### C3, C4, C7, C8, on the real page out of sight
-- run: `dotnet build -c Release` in `replay-render/checks/screen-check`, then
-  `ScreenCheck.exe friends <osu folder> <pictures folder> 1080`, and 720.
+- run: `python src/tests/check.py friend-panel/page-1080`, and `page-720`.
 - expect `failures=0`. look at the pictures: nothing overlaps or is cut off.
 - control: in `FriendsPage.ShowNewPictures` leave out `surface.Change()`. the
   pictures show letters only.
 ### C1, on the real neki out of sight
-- `ScreenCheck.exe button <osu folder> <patched neki.exe> <empty folder>`.
+- run: `python src/tests/check.py friend-panel/button`.
   expect `failures=0`: neki's own text class makes the button and presses it.
 ### C8, a real osu! picture
-- `ScreenCheck.exe picture <osu folder> <patched neki.exe> <empty folder>`.
+- run: `python src/tests/check.py friend-panel/picture`.
   expect `failures=0`. it asks osu! for one picture with neki's own download,
   while other web requests are refused as in the game.
 ### C6
-- run `friend-ranking/checks/run.sh` and `global-ranking-pp/checks/run.sh`.
+- run `python src/tests/check.py friend-ranking/patched global-ranking-pp/patched`.
   expect `failures=0`.
 ### C1, C2, C5, C7, C8, in the game (manual)
 - in song select the button is beside the menus, clear of their text and of

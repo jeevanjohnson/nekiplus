@@ -33,6 +33,8 @@ public sealed class RenderParts
     public required MethodDef TrackChannel { get; init; }
     public required MethodDef DrawsLess { get; init; }
     public required TypeDef Window { get; init; }
+    public required MethodDef GameWindow { get; init; }
+    public required MethodDef FrontCheck { get; init; }
     public required MethodDef MouseReader { get; init; }
     public required MethodDef IpcStart { get; init; }
     public required MethodDef LauncherWanted { get; init; }
@@ -103,6 +105,12 @@ public sealed class RenderParts
             WithBodies(player).Where(method => Calls(method, null, "GetScoreboardPosition")),
             "scoreboard build");
 
+        MethodDef mouseReader = Single(module, method =>
+            method.IsStatic
+            && method.MethodSig.Params.Count == 0
+            && Calls(method, MouseCursor, "get_Position")
+            && Calls(method, null, "PointToClient"), "mouse reader");
+
         return new RenderParts
         {
             Game = game,
@@ -128,11 +136,12 @@ public sealed class RenderParts
                     && method.ReturnType.ElementType == ElementType.Boolean),
             Window = Single(module, method =>
                 ModuleSearch.LoadsString(method, WindowName), "window").DeclaringType,
-            MouseReader = Single(module, method =>
-                method.IsStatic
-                && method.MethodSig.Params.Count == 0
-                && Calls(method, MouseCursor, "get_Position")
-                && Calls(method, null, "PointToClient"), "mouse reader"),
+            GameWindow = CalledIn(mouseReader)
+                .Only(method => method.ReturnType.ElementType == ElementType.Class),
+            FrontCheck = Single(module, method =>
+                method.ReturnType.ElementType == ElementType.Boolean
+                && Calls(method, null, "GetForegroundWindow"), "window in front check"),
+            MouseReader = mouseReader,
             IpcStart = Single(module, method => Calls(method, null, IpcRegister), "ipc start"),
             Splash = Single(module, method =>
                 ModuleSearch.LoadsString(method, SplashText), "splash window"),

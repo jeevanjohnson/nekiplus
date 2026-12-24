@@ -1,23 +1,13 @@
 """Uses the real render screen and queue out of sight, on a throwaway neki folder."""
-import hashlib
 import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent))
-from render_check import make_folder
+from checking.stage import Part, Stage, map_of, run_part
 
 TOOL = Path(__file__).parent / "screen-check" / "bin" / "Release" / "net48" / "ScreenCheck.exe"
 SMALL = (160, 90)
 IN_PLAY_SECOND, FROM_END_SECONDS = 3, 2
-
-
-def map_of(replay: Path, osu: Path) -> Path:
-    """A replay names its map only by the hash of the map's file."""
-    data = replay.read_bytes()
-    wanted = data[7:7 + data[6]].decode("ascii")
-    return next(path for path in (osu / "Songs").rglob("*.osu")
-                if hashlib.md5(path.read_bytes()).hexdigest() == wanted)
 
 
 def frame(ffmpeg: str, video: Path, place: list[str], picture: Path) -> bytes:
@@ -32,48 +22,80 @@ def spots(first: bytes, second: bytes) -> int:
     return sum(abs(a - b) > 25 for a, b in zip(first, second))
 
 
-def check_mods(ffmpeg: str, videos: list[Path], pictures: Path) -> int:
+def tool(command: str, *arguments: object) -> int:
+    done = subprocess.run([str(TOOL), command, *map(str, arguments)],
+                          stdout=subprocess.PIPE, check=False)
+    print(done.stdout.decode("utf-8", "replace").strip(), flush=True)
+    return done.returncode
+
+
+def expect(stage: Stage, command: str, *arguments: object) -> None:
+    if code := tool(command, *arguments):
+        stage.failed.append(f"{command} exit code {code}")
+
+
+def replay_game(stage: Stage) -> tuple[object, ...]:
+    return stage.osu, stage.folder, stage.replay, map_of(stage.replay, stage.osu)
+
+
+def check_answers(stage: Stage) -> None:
+    expect(stage, "scores", stage.osu, stage.game, stage.folder / "empty")
+
+
+def check_button(stage: Stage) -> None:
+    expect(stage, "button", stage.osu, stage.game, stage.folder / "empty")
+
+
+def check_picture(stage: Stage) -> None:
+    expect(stage, "picture", stage.osu, stage.game, stage.folder / "empty")
+
+
+def check_strip(stage: Stage) -> None:
+    expect(stage, "strip", stage.osu)
+
+
+def check_page(height: int) -> Part:
+    return lambda stage: expect(stage, "page", *replay_game(stage), stage.pictures, height)
+
+
+def check_friends(height: int) -> Part:
+    return lambda stage: expect(stage, "friends", stage.osu, stage.pictures, height)
+
+
+def check_queue(stage: Stage) -> None:
+    expect(stage, "queue", *replay_game(stage), stage.pictures, stage.ffmpeg)
+
+
+def check_restart(stage: Stage) -> None:
+    """Filling the queue ends with the tool killing itself, so its exit code says nothing."""
+    game = replay_game(stage)
+    tool("fill", *game, stage.ffmpeg)
+    expect(stage, "finish", *game, stage.ffmpeg)
+    check_mods(stage)
+
+
+def check_mods(stage: Stage) -> None:
     """The first video shows mods, the second does not; nothing else differs."""
-    failures = 0
+    folder = stage.folder / "cache" / "nekiplus renders" / "videos"
+    videos = sorted(folder.glob("*.mp4"), key=lambda path: path.stat().st_mtime)
+    if len(videos) < 2:
+        stage.check("there are two videos to compare", False, f"{len(videos)} found")
+        return
     for name, place in (("in play", ["-ss", str(IN_PLAY_SECOND)]),
                         ("on the results screen", ["-sseof", f"-{FROM_END_SECONDS}"])):
-        shown, hidden = (frame(ffmpeg, video, place, pictures / f"mods {word} {name}.png")
+        shown, hidden = (frame(stage.ffmpeg, video, place, stage.pictures / f"mods {word} {name}.png")
                          for video, word in zip(videos, ("on", "off")))
         changed = spots(shown, hidden)
-        passed = 0 < changed < len(shown) * 0.05
-        failures += not passed
-        print("PASS" if passed else "FAIL", f"mods off changes only a small part {name}",
-              f"{changed} of {len(shown)} spots")
-    return failures
+        stage.check(f"mods off changes only a small part {name}",
+                    0 < changed < len(shown) * 0.05, f"{changed} of {len(shown)} spots")
 
 
-def main() -> int:
-    neki, osu, work, replay, pictures, ffmpeg = sys.argv[1:7]
-    make_folder(Path(neki), osu, Path(work))
-    shots = Path(pictures)
-    shots.mkdir(parents=True, exist_ok=True)
-    game = [osu, work, replay, str(map_of(Path(replay), Path(osu)))]
-
-    def run(*arguments: str) -> int:
-        done = subprocess.run([str(TOOL), *arguments], stdout=subprocess.PIPE, check=False)
-        print(done.stdout.decode("utf-8", "replace").strip())
-        return done.returncode
-
-    failures = run("strip", osu)
-    failures += run("scores", osu, str(Path(work) / "neki-render.exe"), str(Path(work) / "empty"))
-    failures += run("button", osu, str(Path(work) / "neki-render.exe"), str(Path(work) / "empty"))
-    failures += run("page", *game, str(shots / "1080"), "1080")
-    failures += run("page", *game, str(shots / "720"), "720")
-    for height in ("1080", "720"):
-        failures += run("friends", osu, str(shots / f"friends {height}"), height)
-    failures += run("queue", *game, str(shots / "queue"), ffmpeg)
-    run("fill", *game, ffmpeg)
-    failures += run("finish", *game, ffmpeg)
-    videos = Path(work) / "cache" / "nekiplus renders" / "videos"
-    failures += check_mods(ffmpeg, sorted(videos.glob("*.mp4"), key=lambda path: path.stat().st_mtime), shots)
-    print(f"all failures={failures}")
-    return failures
-
+PARTS: dict[str, Part] = {
+    "answers": check_answers, "button": check_button, "picture": check_picture,
+    "strip": check_strip, "page-1080": check_page(1080), "page-720": check_page(720),
+    "friends-1080": check_friends(1080), "friends-720": check_friends(720),
+    "queue": check_queue, "restart": check_restart,
+}
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run_part(PARTS))

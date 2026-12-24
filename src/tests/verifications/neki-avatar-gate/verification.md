@@ -25,7 +25,7 @@ The patched clone at `game\neki.exe` next to `nekiplus.exe` (made by the launche
 
 ## Checks
 ### C1, C2, C3
-- Run: `bash tests/verifications/neki-avatar-gate/checks/run.sh <runs/.../evidence>`
+- Run: `python src/tests/check.py neki-avatar-gate`
 - Expect: `patched-gate.txt` has every line `PASS`, ends `failures=0`, `exit=0`.
 - Evidence: `patched-tokens.txt`, `patched-gate.txt`.
 - Control: the same script runs the original exe with `-Build original`, which expects
@@ -44,7 +44,7 @@ The patched clone at `game\neki.exe` next to `nekiplus.exe` (made by the launche
 - Control: diffing the original against itself prints nothing.
 
 ### C5
-- Run: same `run.sh`; it calls `checks/owner-check.ps1` on the patched exe.
+- Run: same command; it calls `checks/owner-check.ps1` on the patched exe.
 - Expect: `patched-owner.txt` has 16 `PASS` lines, `failures=0`, `exit=0`.
 - Evidence: `patched-owner.txt`.
 - Control: a build without the PB patch has no `NekiAvatarOwner`; `locate` prints

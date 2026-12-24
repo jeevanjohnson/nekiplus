@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Reflection;
 using NekiPlus.Runtime.Rendering.Jobs;
+using NekiPlus.Runtime.Rendering.Remote;
 
 namespace NekiPlus.Runtime.Rendering
 {
@@ -9,14 +10,17 @@ namespace NekiPlus.Runtime.Rendering
     {
         private static IFrameListener? listener;
 
+        private static bool HasListener =>
+            RenderMode.IsOn || RemoteMode.IsOn;
+
         public static bool SkipsFrame()
         {
-            return RenderMode.IsOn && Guard(() => Listener().SkipsFrame());
+            return HasListener && Guard(() => Listener().SkipsFrame());
         }
 
         public static void FrameStarts()
         {
-            if (RenderMode.IsOn)
+            if (HasListener)
             {
                 Guard(() => Run(Listener().FrameStarts));
             }
@@ -24,7 +28,7 @@ namespace NekiPlus.Runtime.Rendering
 
         public static void FrameDrawn()
         {
-            if (RenderMode.IsOn)
+            if (HasListener)
             {
                 Guard(() => Run(Listener().FrameDrawn));
             }
@@ -32,13 +36,18 @@ namespace NekiPlus.Runtime.Rendering
 
         private static IFrameListener Listener()
         {
-            return listener ??= Create(RenderMode.Job!);
+            return listener ??= Create(RenderMode.Job);
         }
 
-        private static IFrameListener Create(WorkerJob job)
+        private static IFrameListener Create(WorkerJob? job)
         {
-            GameView game = new GameView(
-                GameMembers.Load(Assembly.GetEntryAssembly()!));
+            GameMembers members =
+                GameMembers.Load(Assembly.GetEntryAssembly()!);
+            GameView game = new GameView(members);
+            if (job == null)
+            {
+                return new RemoteSession(members, game);
+            }
             return job.Kind == JobKind.Export
                 ? new ExportSession(job, game)
                 : new PreviewSession(job, game);

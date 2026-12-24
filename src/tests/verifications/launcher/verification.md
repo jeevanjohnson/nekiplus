@@ -22,4 +22,5 @@ Clicking Launch makes `game\` a patched copy of the picked neki and starts it.
 - L7: start `nekiplus.exe`, screenshot the window, and compare it to the claim. Hover the
   Launch, pencil, and close buttons (each brightens over about 300 ms) and press Tab (a pale
   blue ring shows on the focused button).
-- After L6, run `neki-avatar-gate/checks/run.sh` on that exe.
+- After L6, run `neki-avatar-gate/checks/run.sh <evidence folder>` with
+  `PATCHED_EXE` set to that exe.

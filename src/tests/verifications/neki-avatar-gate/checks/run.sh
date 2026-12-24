@@ -4,9 +4,16 @@ set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$here/../../../.."
 original="${ORIGINAL_EXE:-C:/Users/jeeva/AppData/Local/Programs/neki/neki.exe}"
-patched="${PATCHED_EXE:-$root/../game/neki.exe}"
+patched="${PATCHED_EXE:?set PATCHED_EXE or use src/tests/check.py}"
 evidence="$1"
+failed=0
 mkdir -p "$evidence"
+
+finish() {
+  echo "exit=$2" >> "$1"
+  cat "$1"
+  if [ "$2" -ne 0 ]; then failed=1; fi
+}
 
 patcher() {
   dotnet run -c Release --project "$root/NekiAvatarPatch.Cli" -- "$@"
@@ -27,7 +34,7 @@ run_gate_check() {
     -GateToken "$(( $(token "$tokens" gate) ))" \
     -DownloadToken "$(( $(token "$tokens" download) ))" \
     -Build "$build" > "$evidence/$build-gate.txt" 2>&1
-  echo "exit=$?" >> "$evidence/$build-gate.txt"
+  finish "$evidence/$build-gate.txt" $?
 }
 
 run_owner_check() {
@@ -44,11 +51,11 @@ run_owner_check() {
     -UserNameFieldToken "$(( $(token "$tokens" userNameField) ))" \
     -ScoreNameFieldToken "$(( $(token "$tokens" scoreNameField) ))" \
     > "$evidence/patched-owner.txt" 2>&1
-  echo "exit=$?" >> "$evidence/patched-owner.txt"
+  finish "$evidence/patched-owner.txt" $?
 }
 
 run_gate_check "$patched" patched
 run_gate_check "$original" original
 run_owner_check "$patched"
 
-tail -n 2 "$evidence/patched-gate.txt" "$evidence/original-gate.txt" "$evidence/patched-owner.txt"
+exit "$failed"
