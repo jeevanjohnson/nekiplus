@@ -129,7 +129,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
             line.Y += painter.Units(GapUnits);
             line.Height *= 3;
             painter.Paragraph("you can keep playing while it renders."
-                + " its progress stays at the top right.",
+                + " its progress is in the notifications.",
                 line, Theme.Muted);
         }
 

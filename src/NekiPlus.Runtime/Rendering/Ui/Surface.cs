@@ -58,7 +58,8 @@ namespace NekiPlus.Runtime.Rendering.Ui
         }
 
         // Moves the finished picture without painting it again.
-        public void DrawAt(Stage stage, float unit, PointF corner)
+        public void DrawAt(Stage stage, float unit, PointF corner,
+            float opacity = 1f)
         {
             if (place.Width <= 0 || place.Height <= 0)
             {
@@ -69,7 +70,8 @@ namespace NekiPlus.Runtime.Rendering.Ui
                 isDirty = false;
                 Paint(unit);
             }
-            stage.Show(picture, new RectangleF(corner, place.Size));
+            stage.ShowFaded(picture,
+                new RectangleF(corner, place.Size), opacity);
         }
 
         public void Dispose()

@@ -65,12 +65,13 @@ namespace NekiPlus.Runtime.Rendering.Ui
         }
 
         public void Press(RectangleF place,
-            Action<PointF>? press, Action<PointF>? drag = null)
+            Action<PointF>? press, Action<PointF>? drag = null,
+            Action? rightPress = null)
         {
             RectangleF seen = RectangleF.Intersect(place, visible);
             if (seen.Width > 0 && seen.Height > 0)
             {
-                areas.Add(new HitArea(seen, press, drag));
+                areas.Add(new HitArea(seen, press, drag, rightPress));
             }
         }
 
@@ -124,11 +125,16 @@ namespace NekiPlus.Runtime.Rendering.Ui
 
         public void RoundPicture(RectangleF place, Bitmap picture)
         {
-            using TextureBrush brush = new TextureBrush(picture);
-            brush.TranslateTransform(place.X, place.Y);
-            brush.ScaleTransform(place.Width / picture.Width,
-                place.Height / picture.Height);
+            using TextureBrush brush = BrushOf(picture, place);
             graphics.FillEllipse(brush, place);
+        }
+
+        public void BoxPicture(
+            RectangleF place, Bitmap picture, float roundUnits)
+        {
+            using TextureBrush brush = BrushOf(picture, place);
+            using GraphicsPath path = Rounded(place, Units(roundUnits));
+            graphics.FillPath(brush, path);
         }
 
         public void Shape(Color colour, params PointF[] corners)
@@ -244,6 +250,15 @@ namespace NekiPlus.Runtime.Rendering.Ui
                     StringAlignment.Center);
                 Press(part, _ => pick(wanted));
             }
+        }
+
+        public void ThinBar(RectangleF place, double share)
+        {
+            RectangleF done = place;
+            done.Width *= (float)share;
+            Box(place, Theme.LineHover, Color.Transparent, 99f);
+            Within(done, () =>
+                Box(place, Theme.Accent, Color.Transparent, 99f));
         }
 
         // Turns while the mouse is dragged up or down.
@@ -378,6 +393,16 @@ namespace NekiPlus.Runtime.Rendering.Ui
                 EndCap = LineCap.Round,
                 LineJoin = LineJoin.Round,
             };
+        }
+
+        private static TextureBrush BrushOf(
+            Bitmap picture, RectangleF place)
+        {
+            TextureBrush brush = new TextureBrush(picture);
+            brush.TranslateTransform(place.X, place.Y);
+            brush.ScaleTransform(place.Width / picture.Width,
+                place.Height / picture.Height);
+            return brush;
         }
 
         // Half a line inside, so the edge is not cut off at the border.

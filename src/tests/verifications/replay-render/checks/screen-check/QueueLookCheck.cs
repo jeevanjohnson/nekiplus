@@ -16,7 +16,6 @@ namespace ScreenCheck
         private const double NoticeSeconds = 12;
         private static readonly PointF Away = new PointF(300, 300);
         private static readonly PointF UsualPill = new PointF(850, 22);
-        private static readonly PointF MenuPill = new PointF(50, 483);
         private static readonly PointF ClearList = new PointF(717, 340.6f);
         private static readonly PointF Cancel = new PointF(704, 201);
 
@@ -59,7 +58,6 @@ namespace ScreenCheck
         {
             Wait(() => works.Share > 0.3);
             mouse.Save("queue 1 pill", DrawBadge);
-            CheckMainMenu();
             badge.MouseMove(mouse.Spot(UsualPill));
             mouse.Save("queue 2 card", DrawBadge);
             badge.MouseDown(mouse.Spot(UsualPill));
@@ -76,20 +74,6 @@ namespace ScreenCheck
             RenderTask? news() => PageMouse.Hidden<RenderTask?>(badge, "news");
             report.Check("the notice is there and goes away by itself",
                 news() == fails && Wait(() => news() == null, NoticeSeconds), "");
-        }
-
-        private void CheckMainMenu()
-        {
-            badge.IsAtBottomLeft = true;
-            badge.MouseMove(mouse.Spot(MenuPill));
-            mouse.Save("queue 1b main menu", DrawBadge);
-            badge.MouseMove(mouse.Spot(MenuPill));
-            mouse.Save("queue 1c main menu card", DrawBadge);
-            report.Check("on the main menu it is at the bottom left",
-                badge.IsOver(mouse.Spot(MenuPill)) && !badge.IsOver(mouse.Spot(UsualPill)), "");
-            badge.MouseMove(mouse.Spot(Away));
-            badge.IsAtBottomLeft = false;
-            mouse.Save("queue 1 pill", DrawBadge);
         }
 
         private void CheckWindow()

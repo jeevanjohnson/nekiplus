@@ -15,7 +15,7 @@ public static class NekiPatcher
         weaver.Patch("avatar host", () => AvatarHostPatch.Apply(weaver));
         weaver.Patch("avatar gate", () => AvatarGatePatch.Apply(weaver));
         weaver.Patch("row avatars", () => RowAvatarOwnerPatch.Apply(weaver));
-        weaver.Patch("launch notice", () => LaunchNoticePatch.Apply(weaver));
+        weaver.Patch("menu open signal", () => MenuOpenPatch.Apply(weaver));
         weaver.Patch("rankings", () => RankingsPatch.Apply(weaver));
         weaver.Patch("replay videos", () => RenderPatch.Apply(weaver));
         weaver.Patch("logo", () => LogoPatch.Apply(module));

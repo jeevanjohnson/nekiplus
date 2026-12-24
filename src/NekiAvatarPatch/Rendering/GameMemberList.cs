@@ -10,13 +10,14 @@ public static class GameMemberList
     public static void Embed(
         ModuleDefMD module, RenderParts parts, ClientParts client,
         OptionsParts options, ResultsParts results, DialogParts dialogs, BoardParts board, TextButtonParts texts,
-        LogoParts logo)
+        LogoParts logo, NoticeParts notices)
     {
         IEnumerable<string> lines = Of(parts).Concat(Of(client)).Concat(Of(options)).Concat(Of(results))
             .Concat(Of(dialogs))
             .Concat(Of(board))
             .Concat(Of(texts))
             .Concat(Of(logo))
+            .Concat(Of(notices))
             .Select(member => $"{member.Key}={member.Value.MDToken.Raw:X8}");
         byte[] text = Encoding.UTF8.GetBytes(string.Join("\n", lines));
         module.Resources.Add(new EmbeddedResource(
@@ -86,7 +87,6 @@ public static class GameMemberList
             ["framesText"] = results.FramesText,
             ["compress"] = results.Compress,
             ["writeReplay"] = results.WriteReplay,
-            ["notice"] = results.Notice,
         };
     }
 
@@ -151,6 +151,22 @@ public static class GameMemberList
             ["takePicture"] = logo.TakePicture,
             ["pictureWidth"] = logo.PictureWidth,
             ["pictureHeight"] = logo.PictureHeight,
+        };
+    }
+
+    private static Dictionary<string, IMDTokenProvider> Of(NoticeParts notices)
+    {
+        return new Dictionary<string, IMDTokenProvider>
+        {
+            ["playerCard"] = notices.PlayerCard,
+            ["cardSprites"] = notices.CardSprites,
+            ["spriteBox"] = notices.SpriteBox,
+            ["menuLayer"] = notices.MenuLayer,
+            ["layerLight"] = notices.LayerLight,
+            ["options"] = notices.Options,
+            ["optionsAreOpen"] = notices.OptionsAreOpen,
+            ["playSample"] = notices.PlaySample,
+            ["isFullyOffline"] = notices.IsFullyOffline,
         };
     }
 

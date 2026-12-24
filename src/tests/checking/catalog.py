@@ -117,6 +117,7 @@ CHECKS: tuple[Check, ...] = (
     unit("map-place", "Places"),
     game("map-place/patched", "place-check.ps1"),
     unit("neki-window", "NekiWindowChoice"),
+    unit("notifications", "NoticeList", "GameUpdate", "UpdateTests"),
     stage("real-neki/menu", "open_check.py", replay=False, home="real-neki"),
     stage("real-neki/scores", "open_check.py", home="real-neki"),
     stage("real-neki/input", "open_check.py", replay=False, home="real-neki"),

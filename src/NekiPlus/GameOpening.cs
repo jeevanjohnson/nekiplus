@@ -9,7 +9,7 @@ public sealed class GameOpening : IDisposable
     private const int CheckEveryMs = 50;
 
     private readonly EventWaitHandle menuOpen =
-        new EventWaitHandle(false, EventResetMode.ManualReset, LaunchNoticePatch.MenuOpenSignal);
+        new EventWaitHandle(false, EventResetMode.ManualReset, MenuOpenPatch.Signal);
 
     public GameOpening()
     {

@@ -13,6 +13,8 @@ public static class ClientPatch
     private const string TabKey = "NekiPlusRenderTab";
     private const string VolumeKey = "NekiPlusRenderVolume";
     private const string ResultsKey = "NekiPlusRenderResults";
+    private const string NoticePreviewKey = "NekiPlusNoticePreviews";
+    private const string NoticeSoundKey = "NekiPlusNoticeSound";
     private const string UsualSpeed = "Background";
     private const string UsualTab = "video";
     private const string UsualName = "{player} - {artist} - {title} [{diff}] ({mods})";
@@ -44,6 +46,8 @@ public static class ClientPatch
         NekiSetting.AddText(weaver, VolumeKey, string.Empty);
         NekiSetting.Add(weaver, PauseKey, startsOn: true);
         NekiSetting.Add(weaver, ResultsKey, startsOn: true);
+        NekiSetting.Add(weaver, NoticePreviewKey, startsOn: true);
+        NekiSetting.Add(weaver, NoticeSoundKey, startsOn: true);
     }
 
     // neki draws its cursor right after this place, so the overlay stays under it.

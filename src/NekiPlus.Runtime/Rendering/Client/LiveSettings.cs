@@ -20,6 +20,8 @@ namespace NekiPlus.Runtime.Rendering.Client
         public const string LogoInsideKey = "NekiPlusLogoInside";
         public const string LogoLettersKey = "NekiPlusLogoLetters";
         public const string ScoreKey = "NekiPlusShowScoreOnPpBoards";
+        public const string PreviewsKey = "NekiPlusNoticePreviews";
+        public const string SoundKey = "NekiPlusNoticeSound";
         public const string Background = "Background";
         public const string Fast = "Fast";
 
@@ -59,6 +61,10 @@ namespace NekiPlus.Runtime.Rendering.Client
         }
 
         public bool HasResultsButton => Flag(ResultsKey);
+
+        public bool ShowsNotices => Flag(PreviewsKey);
+
+        public bool HasNoticeSound => Flag(SoundKey);
 
         public string NamePattern => Text(NameKey);
 

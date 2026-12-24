@@ -13,6 +13,11 @@ namespace NekiPlus.Runtime
             return (_, __) => Open(page, OpenInBrowser, showProblem);
         }
 
+        public static void Open(string page)
+        {
+            Open(page, OpenInBrowser, _ => { });
+        }
+
         public static void Open(string page, Action<string> openPage, Action<string> showProblem)
         {
             try

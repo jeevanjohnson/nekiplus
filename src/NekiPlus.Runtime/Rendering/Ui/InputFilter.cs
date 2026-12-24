@@ -46,6 +46,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
                 case KeyDown:
                     return overlay.KeyDown((Keys)message.WParam.ToInt64());
                 case RightDown:
+                    return overlay.RightDown();
                 case MiddleDown:
                 case SideDown:
                 case Letter:

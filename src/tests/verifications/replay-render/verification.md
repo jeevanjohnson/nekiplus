@@ -42,8 +42,7 @@
   score or pp, in the preview and in a video. A failed or empty answer shows
   local scores and says so. The answers in the checks are made up; the
   patched neki's own reader turns one into a score.
-- **V19** (manual): the scores that osu! really sends reach the preview, and
-  the pill is at the bottom left on the main menu only.
+- **V19** (manual): the scores that osu! really sends reach the preview.
 - **V17** (manual): the pp and star counters are right from the first picture
   of a clip.
 - **V13**: an online score whose replay is not on this PC is downloaded
@@ -102,8 +101,6 @@
 - Open the render screen for a score on a ranked map. Turn on scoreboard and
   pick global, friends, by pp and same mods. Expect: the names and scores of
   the same leaderboard in song select.
-- Start a render, go to the main menu. Expect: the pill is at the bottom
-  left. Go to song select. Expect: top right.
 ### V17
 - Render a clip from the middle of a map with the pp and stars HUD parts on.
   Expect: neither shows 0 in the first picture.
@@ -175,8 +172,9 @@
   the skin's. Close it. Expect: the skin's cursor and the music are back.
 - Turn off each chip under "show" in the look tab. Expect: that part leaves the preview; the player's
   own settings stay.
-- Drag Start and End, render, minimise. Expect: the pill at the
-  top right on every screen but gameplay; a click opens the queue.
+- Drag Start and End, render, minimise. Expect: the main menu, song select
+  and results show it as in `notifications/verification.md`. every other
+  screen but gameplay has the pill at the top right; a click opens the queue.
 - Play a map. Expect: `neki-render` uses no CPU until the map is left.
 - Close neki. Expect: the question names the count and percent; "Quit and
   finish later" brings the videos back at the next start; "Quit and

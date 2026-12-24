@@ -40,7 +40,14 @@ videos need [ffmpeg](https://ffmpeg.org/download.html#build-windows), a free too
 
 - a launch button that fills up and shows each step until neki is open
 - automatic update checks within the launcher, with a notice when a new version is available
-- in-game notice confirming nekiplus launched successfully
+
+### notifications
+
+- nekiplus's messages come out from behind your profile card on the main menu and in song select, and behind a bell on the results screen
+- click one to do what it is for, or close it with × or a right click
+- a panel with every message since neki opened, with filters
+- update nekiplus from inside neki: click to download, click to restart
+- turn previews and the sound on or off under options > nekiplus
 
 ## warning!
 

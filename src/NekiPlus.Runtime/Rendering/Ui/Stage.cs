@@ -112,6 +112,15 @@ void main()
                 Color.FromArgb(level, level, level), round, 0f, 1f);
         }
 
+        // A picture's colours already carry how clear each spot is, so all
+        // four parts fade together.
+        public void ShowFaded(
+            Picture picture, RectangleF place, float opacity)
+        {
+            Paint(picture, place, Color.FromArgb(
+                (int)(byte.MaxValue * opacity), Color.White), 0f, 0f, 1f);
+        }
+
         public void ShowSmall(Picture picture, RectangleF place,
             float round, float light = 1f)
         {

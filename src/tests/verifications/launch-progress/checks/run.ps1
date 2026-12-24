@@ -205,6 +205,18 @@ try {
     $alive = [bool](Get-Game)
     $good = $exited -and $alive -and $launcher.Process.ExitCode -eq 0
     Assert-Claim 'P6 closing the launcher keeps neki' $good "launcher closed=$exited, neki running=$alive"
+    Stop-Game
+
+    Set-Content "$game\stand-in.txt" '1000'
+    $closing = Start-Process pwsh '-NoProfile -Command Start-Sleep 4' -WindowStyle Hidden -PassThru
+    $launcher = Start-Process "$Folder\nekiplus.exe" "--restart-after $($closing.Id)" -PassThru
+    Start-Sleep 2
+    $early = -not $closing.HasExited -and [bool](Get-Game)
+    $closed = $launcher.WaitForExit(30000)
+    $alive = [bool](Get-Game)
+    $told = Get-Content "$game\updated-to.txt"
+    $good = -not $early -and $closed -and $alive -and $told -match '^v\d'
+    Assert-Claim 'P8 a restart waits and launches by itself' $good "early=$early, launcher closed=$closed, neki running=$alive, told $told"
 }
 finally {
     Stop-Game

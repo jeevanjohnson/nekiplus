@@ -10,6 +10,8 @@ public static class StandIn
     {
         string folder = AppDomain.CurrentDomain.BaseDirectory;
         string plan = File.ReadAllText(Path.Combine(folder, "stand-in.txt")).Trim();
+        File.WriteAllText(Path.Combine(folder, "updated-to.txt"),
+            Environment.GetEnvironmentVariable("NEKIPLUS_UPDATED_TO"));
         if (plan == "close")
         {
             Thread.Sleep(500);

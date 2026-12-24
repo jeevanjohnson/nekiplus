@@ -11,7 +11,6 @@ public sealed class ResultsParts
     private const string DownloadAnchor = "Downloading replay data...";
     private const string FrameFormat = "{0}|{1}|{2}|{3},";
     private const string CompressMethod = "Compress";
-    private const string NoticeType = "System.String";
 
     public required MethodDef Buttons { get; init; }
     public required MethodDef Mods { get; init; }
@@ -25,7 +24,6 @@ public sealed class ResultsParts
     public required MethodDef FramesText { get; init; }
     public required MethodDef Compress { get; init; }
     public required MethodDef WriteReplay { get; init; }
-    public required MethodDef Notice { get; init; }
 
     public static ResultsParts Find(ModuleDefMD module, TypeDef score)
     {
@@ -75,9 +73,6 @@ public sealed class ResultsParts
             FramesText = framesText,
             Compress = FindCompress(module, framesText),
             WriteReplay = score.Methods.Only(method => method.Name == "WriteTo"),
-            Notice = download.Only(called => called.IsStatic
-                && called.MethodSig.Params.Count > 0
-                && called.MethodSig.Params[0].FullName == NoticeType),
         };
     }
 

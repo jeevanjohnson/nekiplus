@@ -5,8 +5,9 @@ using NekiPlus.Runtime.Rendering.Client;
 
 namespace NekiPlus.Runtime.Rendering.Ui
 {
-    // The renders' progress in a corner of neki. A pill that fills, a
-    // card while the mouse is on it, and a short notice after each video.
+    // The renders' progress in a corner of neki, on screens without room
+    // for the notices. A pill that fills, a card while the mouse is on it,
+    // and a short message after each video.
     public sealed class Badge
     {
         private const float EdgeUnits = 12f;
@@ -46,9 +47,6 @@ namespace NekiPlus.Runtime.Rendering.Ui
         }
 
         public bool IsShown { get; private set; }
-
-        // The main menu has neki's music player at the top right.
-        public bool IsAtBottomLeft { get; set; }
 
         public bool IsWanted => news != null || queue.Current != null;
 
@@ -169,11 +167,8 @@ namespace NekiPlus.Runtime.Rendering.Ui
             float width = IsCard ? CardWidthUnits : pillWidth;
             float height = IsCard ? CardHeightUnits : PillUnits;
             float edge = EdgeUnits * unit;
-            float right = size.Width - edge - (width * unit);
-            float bottom = size.Height - edge - (height * unit);
             surface.Place = Rectangle.Round(new RectangleF(
-                IsAtBottomLeft ? edge : right,
-                IsAtBottomLeft ? bottom : edge,
+                size.Width - edge - (width * unit), edge,
                 width * unit, height * unit));
         }
 

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using NekiPlus.Core;
 using NekiPlus.Core.Launching;
+using NekiPlus.Runtime.Updates;
 
 namespace NekiPlus;
 
@@ -12,17 +13,19 @@ public sealed class LaunchFlow : IDisposable
     private readonly LaunchButton button;
     private readonly PatchedGame game;
     private readonly NekiWindowChoice nekiWindow;
+    private readonly string updatedTo;
     private readonly string gameFolder;
     private readonly CancellationTokenSource closing = new CancellationTokenSource();
     private readonly System.Windows.Forms.Timer redraw =
         new System.Windows.Forms.Timer { Interval = RedrawEveryMs };
     private LaunchProgress progress = NewProgress(OpenTime.MenuGuess);
 
-    public LaunchFlow(LaunchButton button, PatchedGame game, NekiWindowChoice nekiWindow)
+    public LaunchFlow(LaunchButton button, PatchedGame game, NekiWindowChoice nekiWindow, string updatedTo)
     {
         this.button = button;
         this.game = game;
         this.nekiWindow = nekiWindow;
+        this.updatedTo = updatedTo;
         gameFolder = Path.GetDirectoryName(game.ExePath)!;
         redraw.Tick += (_, _) => ShowProgress();
     }
@@ -97,6 +100,7 @@ public sealed class LaunchFlow : IDisposable
 
     private Process StartGame()
     {
+        TellGame();
         ProcessStartInfo start = new ProcessStartInfo(game.ExePath)
         {
             WorkingDirectory = gameFolder,
@@ -104,5 +108,12 @@ public sealed class LaunchFlow : IDisposable
         };
         return Process.Start(start)
             ?? throw new InvalidOperationException("Windows did not start neki.");
+    }
+
+    // neki starts with a copy of the launcher's own variables.
+    private void TellGame()
+    {
+        Environment.SetEnvironmentVariable(LauncherLink.ExePathName, Environment.ProcessPath);
+        Environment.SetEnvironmentVariable(LauncherLink.UpdatedToName, updatedTo);
     }
 }

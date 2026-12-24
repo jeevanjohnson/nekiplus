@@ -15,7 +15,7 @@ public static class ScoreLinksPatch
     {
         ModuleDefMD module = weaver.Module;
         ScoreDialogParts dialog = ScoreDialogParts.Find(module, score);
-        IMethod showNotice = LaunchNoticePatch.FindShowNotice(module);
+        IMethod showNotice = GameNotice.FindShow(module);
         MethodDef showProblem = AddShowProblem(weaver, dialog.Build.DeclaringType, showNotice);
 
         List<Instruction> buttons = new List<Instruction>();
@@ -26,7 +26,7 @@ public static class ScoreLinksPatch
         })
         {
             IMethod page = weaver.Runtime("ScorePages", button.Page);
-            IMethod colour = LaunchNoticePatch.FindColorGetter(showNotice, button.Colour);
+            IMethod colour = GameNotice.FindColour(showNotice, button.Colour);
             IEnumerable<Instruction> action = NewAction(weaver, page, showProblem);
             buttons.AddRange(BuildButton(dialog, button.Text, colour, page, action));
         }
@@ -97,7 +97,7 @@ public static class ScoreLinksPatch
         return weaver.Add(home, show, new[]
         {
             Instruction.Create(OpCodes.Ldarg_0),
-            Instruction.Create(OpCodes.Call, LaunchNoticePatch.FindColorGetter(showNotice, ProblemColour)),
+            Instruction.Create(OpCodes.Call, GameNotice.FindColour(showNotice, ProblemColour)),
             Instruction.Create(OpCodes.Ldc_I4, ProblemMs),
             Instruction.Create(OpCodes.Ldnull),
             Instruction.Create(OpCodes.Call, showNotice),

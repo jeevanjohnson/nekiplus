@@ -26,6 +26,11 @@ namespace NekiPlus.Runtime.Rendering.Ui
             held?.Press?.Invoke(point);
         }
 
+        public void RightDown(PointF point)
+        {
+            Top(point)?.At(point)?.RightPress?.Invoke();
+        }
+
         public void MouseMove(PointF point)
         {
             if (held != null)

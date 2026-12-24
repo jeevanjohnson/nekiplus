@@ -1,8 +1,10 @@
 using System;
 using System.Drawing;
+using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using NekiPlus.Runtime.Logo;
+using NekiPlus.Runtime.Notices;
 using NekiPlus.Runtime.Rendering.Client;
 using NekiPlus.Runtime.Rendering.Gl;
 
@@ -10,10 +12,16 @@ namespace NekiPlus.Runtime.Rendering.Ui
 {
     public sealed class Overlay
     {
+        private static readonly Size MapPictureSize = new Size(126, 81);
+
         private readonly GameControls game;
         private readonly RenderQueue queue;
         private readonly Badge badge;
         private readonly OptionsTab optionsTab;
+        private readonly NoticeDesk desk;
+        private readonly NoticeNews news;
+        private readonly MusicDimmer dimmer;
+        private readonly SmallPictures<string> mapPictures;
         private readonly DialogFit dialogFit;
         private readonly FriendsButton friendsButton;
         private readonly ResultsButton resultsButton;
@@ -23,6 +31,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
         private IPage? page;
         private ScoreMap? wanted;
         private ReplayFetch? fetch;
+        private Notice? fetchNotice;
         private PointF mouse;
         private bool stoppedMusic;
         private bool exits;
@@ -34,6 +43,12 @@ namespace NekiPlus.Runtime.Rendering.Ui
             badge = new Badge(queue, OpenQueue);
             optionsTab = new OptionsTab(
                 game, queue, OpenQueue, OpenLogoColours);
+            desk = new NoticeDesk(game, OpenNotices, OpenQueue);
+            news = new NoticeNews(
+                game, queue, desk.List, OpenQueue, Restart);
+            dimmer = new MusicDimmer(game.Members);
+            mapPictures = new SmallPictures<string>(
+                File.ReadAllBytes, MapPictureSize);
             dialogFit = new DialogFit(game.Members);
             friendsButton = new FriendsButton(game, OpenFriends);
             resultsButton = new ResultsButton(game.Members);
@@ -42,7 +57,8 @@ namespace NekiPlus.Runtime.Rendering.Ui
 
         public bool IsOpen => page != null;
 
-        public bool HoldsMouse => IsOpen || badge.IsOver(mouse);
+        public bool HoldsMouse => IsOpen
+            || badge.IsOver(mouse) || desk.IsOver(mouse);
 
         public bool ShowsRenderScreen => page is RenderScreen;
 
@@ -74,15 +90,16 @@ namespace NekiPlus.Runtime.Rendering.Ui
                 game.PauseMusic();
             }
             MoveMouse();
-            badge.IsAtBottomLeft = game.ShowsMainMenu;
+            bool isCovered = page != null || wanted != null;
+            UpdateNotices(isCovered);
             badge.Update();
-            bool showsBadge = !isPlaying && page == null && wanted == null
-                && badge.IsWanted;
+            bool showsBadge = !isPlaying && !isCovered
+                && !desk.IsShown && badge.IsWanted;
             if (!showsBadge)
             {
-                badge.Hide(forgetsNews: page != null);
+                badge.Hide(forgetsNews: isCovered || desk.IsShown);
             }
-            if (showsBadge || page != null || wanted != null)
+            if (showsBadge || desk.IsShown || isCovered)
             {
                 DrawOver(showsBadge);
             }
@@ -118,7 +135,27 @@ namespace NekiPlus.Runtime.Rendering.Ui
                 badge.MouseDown(mouse);
                 return true;
             }
+            if (desk.IsOver(mouse))
+            {
+                desk.MouseDown(mouse);
+                return true;
+            }
             return false;
+        }
+
+        public bool RightDown()
+        {
+            if (page != null)
+            {
+                (page as ITakesRightClick)?.RightDown(mouse);
+                return true;
+            }
+            bool isOverNotices = desk.IsOver(mouse);
+            if (isOverNotices)
+            {
+                desk.RightDown(mouse);
+            }
+            return isOverNotices;
         }
 
         public void MouseUp()
@@ -148,10 +185,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
             {
                 return false;
             }
-            Close();
-            ExitQuestion.Ask(game, queue, OpenQueue,
-                finishLater: () => Exit(queue.Stop),
-                cancel: () => Exit(queue.CancelAll));
+            AskAboutRenders(beforeExit: () => { });
             return true;
         }
 
@@ -174,7 +208,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
             }
             if (fetch?.Score != score)
             {
-                game.Notify("Downloading the replay...");
+                ShowFetch(GameNotices.Downloading());
                 fetch = new ReplayFetch(game, score);
                 fetch.Start();
             }
@@ -185,6 +219,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
             if (fetch?.IsLeftBehind == true)
             {
                 fetch = null;
+                ForgetFetch();
             }
             if (fetch?.HasAnswer != true)
             {
@@ -192,19 +227,62 @@ namespace NekiPlus.Runtime.Rendering.Ui
             }
             object score = fetch.Score;
             fetch = null;
+            ForgetFetch();
             if (game.HasReplayData(score))
             {
                 OpenScore(score);
                 return;
             }
-            game.Notify("This replay can't be downloaded.");
+            desk.List.Add(GameNotices.NoReplay());
         }
 
-        private void Exit(Action endRenders)
+        private void ShowFetch(NoticeWords words)
+        {
+            ForgetFetch();
+            fetchNotice = desk.List.Add(words);
+        }
+
+        private void ForgetFetch()
+        {
+            if (fetchNotice != null)
+            {
+                desk.List.Remove(fetchNotice);
+                fetchNotice = null;
+            }
+        }
+
+        private void UpdateNotices(bool isCovered)
+        {
+            NoticesPage? panel = page as NoticesPage;
+            news.Update(seesVideos: page is QueueWindow);
+            desk.Update(mouse, isCovered, panel != null);
+            dimmer.Update(panel?.IsLeaving == false);
+        }
+
+        private void Restart(Action openLauncher)
+        {
+            if (queue.Left > 0)
+            {
+                AskAboutRenders(openLauncher);
+                return;
+            }
+            Exit(() => { }, openLauncher);
+        }
+
+        private void AskAboutRenders(Action beforeExit)
+        {
+            Close();
+            ExitQuestion.Ask(game, queue, OpenQueue,
+                finishLater: () => Exit(queue.Stop, beforeExit),
+                cancel: () => Exit(queue.CancelAll, beforeExit));
+        }
+
+        private void Exit(Action endRenders, Action beforeExit)
         {
             exits = true;
             endRenders();
             queue.WaitForCleanUp();
+            beforeExit();
             game.Exit();
         }
 
@@ -212,6 +290,13 @@ namespace NekiPlus.Runtime.Rendering.Ui
         {
             Close();
             page = new QueueWindow(queue, game.Settings, Close);
+        }
+
+        private void OpenNotices()
+        {
+            Close();
+            page = new NoticesPage(
+                desk.List, queue, mapPictures, OpenQueue, Close);
         }
 
         public void OpenFriends()
@@ -274,6 +359,10 @@ namespace NekiPlus.Runtime.Rendering.Ui
             {
                 badge.MouseMove(mouse);
             }
+            else
+            {
+                desk.MouseMove(mouse);
+            }
         }
 
         private void DrawOver(bool showsBadge)
@@ -290,6 +379,10 @@ namespace NekiPlus.Runtime.Rendering.Ui
                 if (showsBadge)
                 {
                     badge.Draw(current);
+                }
+                if (desk.IsShown)
+                {
+                    desk.Draw(current, news.Work);
                 }
                 page?.Draw(current);
             });

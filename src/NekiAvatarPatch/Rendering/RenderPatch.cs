@@ -30,7 +30,8 @@ public static class RenderPatch
         LogoParts logo = LogoParts.Find(module);
         LogoColourPatch.Apply(weaver, logo, hooks);
         GameMemberList.Embed(module, parts, client, options, results, dialogs, board,
-            TextButtonParts.Find(module), logo);
+            TextButtonParts.Find(module), logo,
+            NoticeParts.Find(module, parts, dialogs));
     }
 
     private static void StepTheClock(RenderParts parts, RenderHooks hooks)

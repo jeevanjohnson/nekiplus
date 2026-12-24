@@ -24,6 +24,8 @@ public sealed class UpdateFlow : IDisposable
     public static Version CurrentVersion =>
         Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(0, 0);
 
+    public static string CurrentLabel => AppVersion.Label(CurrentVersion);
+
     public async Task CheckAsync()
     {
         UpdateInstaller.RemoveOldCopy(exePath);
@@ -82,7 +84,7 @@ public sealed class UpdateFlow : IDisposable
         Application.Exit();
     }
 
-    private static HttpClient CreateHttpClient()
+    public static HttpClient CreateHttpClient()
     {
         HttpClient client = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
         client.DefaultRequestHeaders.UserAgent.ParseAdd(ClientName);

@@ -55,6 +55,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
             cards.Add(Card(screen,
                 new ReplayOptions(live, queue, openQueue)));
             cards.Add(Card(screen, new FileOptions(game, name)));
+            cards.Add(Card(screen, new NoticeOptions(live)));
             cards.Add(Card(screen, new LogoOptions(openLogoColours)));
             members.Method("addOption")
                 .Invoke(options, new[] { MakeTab() });

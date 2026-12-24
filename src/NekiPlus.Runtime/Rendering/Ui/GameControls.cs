@@ -42,11 +42,14 @@ namespace NekiPlus.Runtime.Rendering.Ui
 
         public GameFiles Files { get; }
 
-        public bool IsInGameplay =>
-            mode.GetValue(null)!.ToString() == PlayMode;
+        public string Screen => mode.GetValue(null)!.ToString()!;
 
-        public bool ShowsMainMenu =>
-            mode.GetValue(null)!.ToString() == MenuMode;
+        public bool IsInGameplay => Screen == PlayMode;
+
+        public bool ShowsMainMenu => Screen == MenuMode;
+
+        public bool IsFullyOffline => (bool)Members
+            .Method("isFullyOffline").Invoke(null, null)!;
 
         public PointF Cursor
         {
@@ -76,7 +79,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
 
         // The screen and the map that is picked on it.
         public (string Screen, object? Map) Place => (
-            mode.GetValue(null)!.ToString()!,
+            Screen,
             Members.Method("currentMap").Invoke(null, null));
 
         public ScoreMap? ReadScore(object score)
@@ -151,17 +154,6 @@ namespace NekiPlus.Runtime.Rendering.Ui
                     listener, answer.Target, answer.Method),
             });
             Members.Method("download").Invoke(score, null);
-        }
-
-        public void Notify(string text)
-        {
-            const int shownMs = 3000;
-            MethodInfo notice = Members.Method("notice");
-            notice.Invoke(null, new[]
-            {
-                text, shownMs,
-                Enum.ToObject(notice.GetParameters()[2].ParameterType, 0),
-            });
         }
 
         public void AddButton(

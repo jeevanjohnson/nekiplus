@@ -20,6 +20,7 @@ public sealed class LauncherForm : Form
     private static readonly Rectangle LaunchFace = new Rectangle(95, 348, 220, 44);
 
     private readonly string launcherFolder;
+    private readonly bool launchesAtOnce;
     private readonly NekiWindowChoice nekiWindow;
     private readonly NekiWindowSwitch nekiWindowSwitch = new NekiWindowSwitch();
     private readonly LocationPill location = new LocationPill();
@@ -33,12 +34,14 @@ public sealed class LauncherForm : Form
     private bool cornersRounded;
     private string? nekiExePath;
 
-    public LauncherForm(string launcherFolder)
+    // "launchesAtOnce" is for the start right after neki was updated from inside.
+    public LauncherForm(string launcherFolder, bool launchesAtOnce)
     {
         this.launcherFolder = launcherFolder;
+        this.launchesAtOnce = launchesAtOnce;
         PatchedGame game = new PatchedGame(Path.Combine(launcherFolder, "game"));
         nekiWindow = new NekiWindowChoice(game.IniPath);
-        launches = new LaunchFlow(launch, game, nekiWindow);
+        launches = new LaunchFlow(launch, game, nekiWindow, launchesAtOnce ? UpdateFlow.CurrentLabel : "");
         updates = new UpdateFlow(updateChip, Environment.ProcessPath!);
 
         Text = Title;
@@ -75,6 +78,10 @@ public sealed class LauncherForm : Form
         ActiveControl = launch;
         entrance.To(1f);
         _ = updates.CheckAsync();
+        if (launchesAtOnce)
+        {
+            _ = LaunchAsync();
+        }
     }
 
     protected override void OnPaint(PaintEventArgs e)

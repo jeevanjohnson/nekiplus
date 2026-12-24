@@ -9,15 +9,14 @@ namespace NekiPlus.Runtime.Rendering.Ui
     public sealed class FriendRows
     {
         private const float RowUnits = 24f;
-        private const float StepUnits = 28f;
+        private const float RowGapUnits = 4f;
         private const float InsetUnits = 3.5f;
         private const float GapUnits = 7f;
-        private const float BarUnits = 1.5f;
-        private const float BarGapUnits = 5f;
 
         private readonly FriendEditor editor;
         private readonly ProfilePictures pictures;
-        private float scrollUnits;
+        private readonly RowScroll scroll =
+            new RowScroll(RowUnits, RowGapUnits);
 
         public FriendRows(FriendEditor editor, ProfilePictures pictures)
         {
@@ -27,18 +26,17 @@ namespace NekiPlus.Runtime.Rendering.Ui
 
         public void Scroll(int rows)
         {
-            scrollUnits += rows * StepUnits;
+            scroll.Scroll(rows);
         }
 
         public void ShowFirst()
         {
-            scrollUnits = 0;
+            scroll.ShowFirst();
         }
 
-        // Painting brings this back to the last row.
         public void ShowLast()
         {
-            scrollUnits = float.MaxValue;
+            scroll.ShowLast();
         }
 
         public void Paint(Painter painter, RectangleF room)
@@ -61,31 +59,11 @@ namespace NekiPlus.Runtime.Rendering.Ui
         private void PaintAll<T>(Painter painter, RectangleF room,
             List<T> items, Action<Painter, RectangleF, T> paint)
         {
-            float step = painter.Units(StepUnits);
-            float height = (items.Count * step)
-                - painter.Units(StepUnits - RowUnits);
-            float most = Math.Max(0, height - room.Height);
-            scrollUnits = Math.Max(0,
-                Math.Min(scrollUnits, most / painter.Units(1f)));
-            float scroll = painter.Units(scrollUnits);
-            painter.Within(room, () =>
+            scroll.Paint(painter, room, items, (row, item) =>
             {
-                for (int index = 0; index < items.Count; index++)
-                {
-                    RectangleF row = new RectangleF(room.X,
-                        room.Y - scroll + (index * step),
-                        room.Width, painter.Units(RowUnits));
-                    if (row.IntersectsWith(room))
-                    {
-                        painter.Box(row, Theme.Glass, Theme.Line, 99f);
-                        paint(painter, row, items[index]);
-                    }
-                }
+                painter.Box(row, Theme.Glass, Theme.Line, 99f);
+                paint(painter, row, item);
             });
-            if (most > 0)
-            {
-                PaintPosition(painter, room, scroll, height);
-            }
         }
 
         private void PaintFriend(
@@ -148,16 +126,6 @@ namespace NekiPlus.Runtime.Rendering.Ui
             words.Y += line;
             painter.Text("add one by their osu! username", words,
                 Theme.Muted, StringAlignment.Center);
-        }
-
-        private static void PaintPosition(Painter painter,
-            RectangleF room, float scroll, float height)
-        {
-            painter.Fill(new RectangleF(
-                room.Right + painter.Units(BarGapUnits),
-                room.Y + (room.Height * scroll / height),
-                painter.Units(BarUnits),
-                room.Height * room.Height / height), Theme.AccentLine);
         }
     }
 }

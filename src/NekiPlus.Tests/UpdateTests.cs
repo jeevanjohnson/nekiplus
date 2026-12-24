@@ -1,5 +1,6 @@
 using Xunit;
 using NekiPlus.Core.Updates;
+using NekiPlus.Runtime.Updates;
 
 namespace NekiPlus.Tests;
 
@@ -95,6 +96,41 @@ public sealed class UpdateTests : IDisposable
     }
 
     [Fact]
+    public async Task TheGameHearsWhichVersionIsOut()
+    {
+        fake.Json(UpdateChecker.LatestReleaseUrl, ReleaseJson("v1.1", UpdateChecker.ExeAssetName));
+        (int exit, UpdateRun run) = await RunErrand(LauncherLink.FindUpdate, "1.0");
+        Assert.Equal(0, exit);
+        Assert.Equal("v1.1", run.Version);
+        (exit, run) = await RunErrand(LauncherLink.FindUpdate, "1.1");
+        Assert.Equal(0, exit);
+        Assert.Equal("", run.Version);
+    }
+
+    [Fact]
+    public async Task TheGameCanHaveTheExeReplaced()
+    {
+        File.WriteAllText(ExePath, "old");
+        fake.Json(UpdateChecker.LatestReleaseUrl, ReleaseJson("v1.1", UpdateChecker.ExeAssetName));
+        fake.Bytes(ExeUrl, new byte[300_000]);
+        (int exit, UpdateRun run) = await RunErrand(LauncherLink.GetUpdate, "1.0");
+        Assert.Equal(0, exit);
+        Assert.Equal(1, run.Share);
+        Assert.Equal(300_000, new FileInfo(ExePath).Length);
+    }
+
+    [Theory]
+    [InlineData(LauncherLink.FindUpdate)]
+    [InlineData(LauncherLink.GetUpdate)]
+    public async Task TheGameHearsWhenItFails(string order)
+    {
+        File.WriteAllText(ExePath, "old");
+        (int exit, _) = await RunErrand(order, "1.0");
+        Assert.Equal(1, exit);
+        Assert.Equal("old", File.ReadAllText(ExePath));
+    }
+
+    [Fact]
     public void OldCopyIsRemovedOnStart()
     {
         File.WriteAllText(ExePath, "new");
@@ -105,6 +141,16 @@ public sealed class UpdateTests : IDisposable
 
         Assert.False(File.Exists(oldCopy));
         Assert.True(File.Exists(ExePath));
+    }
+
+    private async Task<(int Exit, UpdateRun Run)> RunErrand(string order, string current)
+    {
+        StringWriter answer = new StringWriter();
+        UpdateErrand errand = new UpdateErrand(new HttpClient(fake), new Version(current), ExePath, answer);
+        int exit = await errand.RunAsync(order, CancellationToken.None);
+        UpdateRun run = new UpdateRun();
+        answer.ToString().Split(Environment.NewLine).ToList().ForEach(run.Read);
+        return (exit, run);
     }
 
     private UpdateChecker Checker(string current)

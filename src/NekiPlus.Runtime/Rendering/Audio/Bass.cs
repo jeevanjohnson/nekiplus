@@ -42,6 +42,11 @@ namespace NekiPlus.Runtime.Rendering.Audio
             int channel, int attribute, float value);
 
         [DllImport("bass.dll")]
+        public static extern int BASS_SampleLoad(
+            [MarshalAs(UnmanagedType.Bool)] bool memory,
+            byte[] file, long offset, int length, int atOnce, int flags);
+
+        [DllImport("bass.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool BASS_SampleGetInfo(
             int sample, out SampleInfo info);
