@@ -29,8 +29,9 @@ keeps all of them until neki closes. nekiplus is updated from one of them.
 ### N4 to N8
 Look at it in an open neki, `src/tests/README.md` tells how.
 - N4: move over the strip under the card, close one message with ×, then leave.
-  Expect: the other stays until the mouse leaves. Song select is the same, above
-  the card. Look at 1024x768 too.
+  Expect: the other stays until the mouse leaves. Song select is the same, but
+  the border ends right on top of the bottom bar's line and never covers it.
+  Look at 1024x768 too.
 - N5: open with `--replay`. Expect: a bell with a number at the top right. Its
   stack covers nothing of neki's scroll bar.
 - N6: click "see all". Expect: the panel, a dim game. A right click removes a

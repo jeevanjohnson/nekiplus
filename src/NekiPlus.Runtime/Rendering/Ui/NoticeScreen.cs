@@ -11,6 +11,10 @@ namespace NekiPlus.Runtime.Rendering.Ui
         private const string MenuScreen = "Menu";
         private const string SelectScreen = "SelectPlay";
         private const string ResultsScreen = "Rank";
+
+        // osu!'s own songselect-bottom picture: the line on the bar starts
+        // 90 pixels above the end of a screen 768 pixels high.
+        private const float BarShare = 90f / 768f;
         private const BindingFlags Any = BindingFlags.Instance
             | BindingFlags.Public | BindingFlags.NonPublic;
 
@@ -57,6 +61,11 @@ namespace NekiPlus.Runtime.Rendering.Ui
                 default:
                     return NoticeSpot.None;
             }
+        }
+
+        public static float BarTop(float screenHeight)
+        {
+            return (float)Math.Floor(screenHeight * (1 - BarShare));
         }
 
         // The card's back is the first thing it draws.

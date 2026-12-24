@@ -5,8 +5,9 @@ using NekiPlus.Runtime.Notices;
 
 namespace NekiPlus.Runtime.Rendering.Ui
 {
-    // A border that comes out from behind the player's card: a thin edge
-    // when nothing is new, a strip with the number, or a few lines.
+    // A border that comes out from behind the player's card, or stands on
+    // song select's bottom bar above it: a thin edge when nothing is new, a
+    // strip with the number, or a few lines.
     public sealed class NoticeBorder : INoticeCorner
     {
         private const float EdgeUnits = 4.5f;
@@ -65,7 +66,7 @@ namespace NekiPlus.Runtime.Rendering.Ui
             seen = list.InView(isHeld);
             isOpen = seen.Count > 0 && (isHeld || list.HasRaised);
             float unit = Painter.UnitFor(stage.Size);
-            Place(screen.Card(), unit);
+            Place(screen.Card(), unit, stage.Size.Height);
             string state = list.Changes + work?.Text + isOpen
                 + IsUnderMouse + isAbove + seen.Count;
             if (state != shown)
@@ -94,16 +95,19 @@ namespace NekiPlus.Runtime.Rendering.Ui
             surfaces.RightDown(point);
         }
 
-        private void Place(RectangleF card, float unit)
+        private void Place(
+            RectangleF card, float unit, float screenHeight)
         {
             float strip = IsIdle && !IsUnderMouse
                 ? EdgeUnits : NoticeLines.StripUnits;
             float goal = strip
                 + (isOpen ? NoticeLines.HeightUnits(seen) : 0);
-            float now = height.To(goal) * unit;
+            float now = (float)Math.Round(height.To(goal) * unit);
             card.Inflate(-card.Width * CardEdgeShare, 0);
-            surface.Place = Rectangle.Round(new RectangleF(card.X,
-                isAbove ? card.Y - now : card.Bottom, card.Width, now));
+            float top = isAbove
+                ? NoticeScreen.BarTop(screenHeight) - now : card.Bottom;
+            surface.Place = Rectangle.Round(new RectangleF(
+                card.X, top, card.Width, now));
         }
 
         // The round corners on the card's side are outside the picture, so
