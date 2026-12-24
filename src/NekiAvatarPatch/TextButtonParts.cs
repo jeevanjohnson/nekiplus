@@ -23,6 +23,7 @@ public sealed class TextButtonParts
     public required FieldDef Alignment { get; init; }
     public required FieldDef Padding { get; init; }
     public required FieldDef Clickable { get; init; }
+    public required FieldDef ClicksOnRelease { get; init; }
     public required MethodDef WhenEntered { get; init; }
     public required MethodDef WhenLeft { get; init; }
     public required MethodDef WhenClicked { get; init; }
@@ -46,6 +47,9 @@ public sealed class TextButtonParts
         FieldDef[] shape = Operands<FieldDef>(menu, OpCodes.Stfld)
             .Where(field => field.DeclaringType == text).ToArray();
         FieldDef alignment = shape.Only(field => IsEnum(field));
+        FieldDef clickable = Operands<FieldDef>(menu, OpCodes.Stfld).Only(field =>
+            field.DeclaringType != menu.DeclaringType
+            && field.FieldType.ElementType == ElementType.Boolean);
         FieldDef box = Operands<FieldDef>(newText, OpCodes.Stfld).Only(field =>
             field.DeclaringType == text && IsVector(field, newText));
         return new TextButtonParts
@@ -59,9 +63,8 @@ public sealed class TextButtonParts
             Corners = shape.Only(field => field != alignment),
             Alignment = alignment,
             Padding = text.Fields.Only(field => field != box && IsVector(field, newText)),
-            Clickable = Operands<FieldDef>(menu, OpCodes.Stfld).Only(field =>
-                field.DeclaringType != menu.DeclaringType
-                && field.FieldType.ElementType == ElementType.Boolean),
+            Clickable = clickable,
+            ClicksOnRelease = FindClicksOnRelease(clickable.DeclaringType),
             WhenEntered = handlers[0],
             WhenLeft = handlers[1],
             WhenClicked = handlers[2],
@@ -84,6 +87,17 @@ public sealed class TextButtonParts
                     && method.MethodSig.Params.Any(parameter =>
                         parameter.ElementType == ElementType.R4)),
             "dropdown menu");
+    }
+
+    // A sprite's click is told whether the button was let go, and only
+    // this field makes it wait for that.
+    private static FieldDef FindClicksOnRelease(TypeDef sprite)
+    {
+        MethodDef click = sprite.Methods.Only(method => method.HasBody
+            && method.ReturnType.ElementType == ElementType.Boolean
+            && TakesOnly(method, "System.Boolean"));
+        return Operands<FieldDef>(click, OpCodes.Ldfld)
+            .Only(field => field.FieldType.ElementType == ElementType.Boolean);
     }
 
     private static MethodDef[] Called(MethodDef method, string parameter)

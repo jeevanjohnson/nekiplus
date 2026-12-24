@@ -21,7 +21,8 @@ pictures and closes it. the player can keep working or play their own neki.
 - **C7**: `src/tests/neki.py` keeps one neki open between commands, and names
   the error after a crash.
 - **C8**: options has a nekiplus tab. its switches and choices change on a click,
-  "reset" puts one back, the search finds them and neki saves them.
+  "reset" puts one back, the search finds them and neki saves them. dragging a
+  card scrolls the list and presses nothing.
 
 ## Checks
 ### C1, C3, C4
@@ -39,6 +40,8 @@ pictures and closes it. the player can keep working or play their own neki.
   level.
 - control: in `LiveSettings.Flip` leave out the `!`. the check on the saved
   options fails.
+- control for dragging: in `OptionCard.MakeSprite` leave out `clicksOnRelease`.
+  both checks on dragging fail.
 - by hand: start at 1280x720, pick 1920x1080 and then 1024x768 under graphics >
   resolution. the tab stays sharp each time and clicks land where they should.
 - by hand, while a video renders: the first row of "replay videos" fills up and

@@ -11,6 +11,7 @@ USER = ctypes.WinDLL("user32")
 USER.VkKeyScanW.argtypes = [wintypes.WCHAR]
 USER.VkKeyScanW.restype = ctypes.c_short
 SHIFT_ONLY = 1
+DRAG_STEPS = 20
 KEYS = {"enter": 0x0D, "escape": 0x1B, "backspace": 0x08, "tab": 0x09, "space": 0x20,
         "left": 0x25, "up": 0x26, "right": 0x27, "down": 0x28, "delete": 0x2E,
         "shift": 0x10, "control": 0x11, "alt": 0x12,
@@ -56,6 +57,14 @@ class Remote:
         self.move(x, y)
         self.ask(f"press {button}")
         self.ask(f"release {button}")
+
+    def drag(self, start: tuple[int, int], end: tuple[int, int]) -> None:
+        self.move(*start)
+        self.ask("press left")
+        for step in range(1, DRAG_STEPS + 1):
+            self.move(*(first + (last - first) * step // DRAG_STEPS
+                        for first, last in zip(start, end)))
+        self.ask("release left")
 
     def turn_wheel(self, steps: int) -> None:
         self.ask(f"wheel {steps}")

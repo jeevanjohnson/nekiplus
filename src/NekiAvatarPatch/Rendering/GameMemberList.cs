@@ -137,6 +137,7 @@ public static class GameMemberList
             ["textAlignment"] = texts.Alignment,
             ["textPadding"] = texts.Padding,
             ["textClickable"] = texts.Clickable,
+            ["clicksOnRelease"] = texts.ClicksOnRelease,
             ["whenEntered"] = texts.WhenEntered,
             ["whenLeft"] = texts.WhenLeft,
             ["whenClicked"] = texts.WhenClicked,

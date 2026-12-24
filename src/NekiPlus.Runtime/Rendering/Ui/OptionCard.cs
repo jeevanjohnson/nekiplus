@@ -192,6 +192,9 @@ namespace NekiPlus.Runtime.Rendering.Ui
             members.Field("spriteStays").SetValue(made, true);
             SetScale(made);
             members.Field("textClickable").SetValue(made, true);
+            // neki scrolls its list by dragging only when the press
+            // itself is not used up by a click.
+            members.Field("clicksOnRelease").SetValue(made, true);
             On(made, "whenEntered", () => isUnderMouse = true);
             On(made, "whenLeft", () => isUnderMouse = false);
             return made;

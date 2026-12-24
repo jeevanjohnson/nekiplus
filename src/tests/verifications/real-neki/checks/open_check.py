@@ -40,6 +40,7 @@ SCORE_SWITCH = Area(404, 350, 443, 374)
 FAST = Area(362, 518, 438, 538)
 PAUSE_SWITCH = Area(404, 575, 443, 599)
 RESET_PAUSE = (309, 587)
+DRAGGED_TO = (424, 200)
 SAVED_OPTIONS = {"NekiPlusShowScoreOnPpBoards": "0", "NekiPlusRenderSpeed": "Fast",
                  "NekiPlusRenderPause": "1"}
 
@@ -247,6 +248,19 @@ def use_logo_colours(stage: Stage) -> None:
     visit(stage, find_logo_colours)
 
 
+def drag_options(guest: Visit, start: Picture) -> None:
+    guest.remote.drag(SCORE_SWITCH.middle, DRAGGED_TO)
+    guest.remote.move(*ASIDE)
+    dragged = guest.keep_when_still("dragged options", OPTIONS_LIST)
+    guest.stage.check("dragging a card scrolls the options",
+                      dragged.differs(start, OPTIONS_LIST), "")
+    guest.remote.click(*OPTIONS_TAB)
+    guest.remote.move(*ASIDE)
+    guest.expect("dragging from a switch does not press it",
+                 lambda now: not now.differs(start, OPTIONS_LIST)
+                 and not now.differs(start, SCORE_SWITCH))
+
+
 def change_options(guest: Visit) -> None:
     guest.look("main menu", "Menu")
     for place in (LOGO, OPTIONS, OPTIONS_TAB):
@@ -254,6 +268,7 @@ def change_options(guest: Visit) -> None:
         time.sleep(STILL_SECONDS)
     guest.remote.move(*ASIDE)
     start = guest.keep_when_still("options tab", OPTIONS_LIST)
+    drag_options(guest, start)
     for name, area in (("score", SCORE_SWITCH), ("speed", FAST), ("pause", PAUSE_SWITCH)):
         guest.remote.click(*area.middle)
         guest.remote.move(*ASIDE)
