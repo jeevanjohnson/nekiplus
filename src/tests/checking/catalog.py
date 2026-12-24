@@ -99,7 +99,7 @@ CHECKS: tuple[Check, ...] = (
     stage("friend-panel/page-720", "screen_check.py", "friends-720", replay=False),
     unit("friend-profiles", "FriendProfile"),
     game("friend-profiles/patched", "profile-check.ps1"),
-    unit("friend-ranking", "FriendRanking", "RankingMenu"),
+    unit("friend-ranking", "FriendRanking", "FriendColour", "RankingMenu"),
     game("friend-ranking/patched", "friend-check.ps1"),
     unit("global-ranking-pp", "PpOrder", "RankingMenu", "PersonalBest"),
     game("global-ranking-pp/patched", "patched-check.ps1"),

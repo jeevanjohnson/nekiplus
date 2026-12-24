@@ -32,7 +32,7 @@
   Friends" and "Score / pp / Mods / pp + Mods" (Local: Score and pp only);
   Friends is missing on pending, graveyard and WIP maps;
   rows slot in with "n / N checked" under them; coming back to the map shows
-  them at once; friends' names are yellow on Local and Global boards and white
+  them at once; friends' names are yellow on Global boards and white
   on friend boards; the pick survives a restart.
 
 ## Checks

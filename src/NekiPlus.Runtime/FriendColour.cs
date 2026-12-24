@@ -1,6 +1,6 @@
 namespace NekiPlus.Runtime
 {
-    // Outside the friend rankings, a friend's row shows its name in yellow.
+    // On the Global rankings, a friend's row shows its name in yellow.
     public static class FriendColour
     {
         public static bool Shows(
@@ -10,7 +10,7 @@ namespace NekiPlus.Runtime
             string profile,
             INekiScore? score)
         {
-            if (score == null || RankingChoice.IsFriendBoard(friends, ranking))
+            if (score == null || friends || !RankingChoice.HasPpTwin(ranking))
             {
                 return false;
             }
