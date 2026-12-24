@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
@@ -34,7 +35,7 @@ namespace NekiPlus.Runtime.Rendering.Client
             try
             {
                 worker.process.Start();
-                worker.group.Add(worker.process);
+                worker.JoinGroup();
                 worker.process.BeginOutputReadLine();
                 return worker;
             }
@@ -75,6 +76,20 @@ namespace NekiPlus.Runtime.Rendering.Client
             group.Dispose();
             Try(() => process.WaitForExit(patienceMs));
             process.Dispose();
+        }
+
+        // Windows takes no program that has already ended. Its closed output
+        // tells that better than the error does.
+        private void JoinGroup()
+        {
+            const int patienceMs = 1000;
+            try
+            {
+                group.Add(process);
+            }
+            catch (Win32Exception) when (process.WaitForExit(patienceMs))
+            {
+            }
         }
 
         private void Write(string line)
@@ -118,7 +133,7 @@ namespace NekiPlus.Runtime.Rendering.Client
             catch (InvalidOperationException)
             {
             }
-            catch (System.ComponentModel.Win32Exception)
+            catch (Win32Exception)
             {
             }
         }
